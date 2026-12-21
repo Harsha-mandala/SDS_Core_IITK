@@ -1,0 +1,286 @@
+---
+title: "Homework-1"
+
+format: html
+fontsize: 12pt
+---
+
+# Estimation of Constants and Randomness Testing
+
+This document focuses on estimating two mathematical constants, Euler's number $e$ and $\pi$, using probabilistic methods. Additionally, we perform a statistical test to verify the randomness of a dataset. The document integrates theoretical explanations and practical implementations.
+
+# Q1: Estimation of Euler's Number ((e))
+
+Euler's number, approximately 2.718, is the base of natural logarithms. It frequently appears in growth models, calculus, and statistics. We use three different methods to estimate (e) and compare their convergence properties.
+
+## Method 1: Using Uniform Distribution
+
+**Theory:**\
+If $(U \sim \text{Uniform}(0, 1))$, then if we take n samples from U,and multiply them, let it be $a$.then let $b$ = $a^\frac{-1}{n}$ ,then if we generate well enough b's and take the mean of them,then it converges to $\pi$.
+
+$e \approx \frac{\sum_{i=1}^{n} a^-1/n}{n},$
+
+where $(U_i)$ are independent random samples from a uniform distribution.
+
+### Implementation
+
+``` r
+```
+
+```{r echo=TRUE, results='markup'}
+e.est1 <- function(n) {
+  values <- numeric(1e2)
+  for(j in 1:1e2){
+    samples <- runif(n, min = 0, max = 1) 
+    samples <- samples^(-1/n)
+    values[j] <- prod(samples)
+  }
+  return(mean(values))
+}
+```
+
+## Method 2: Using Binomial Distribution
+
+### Theory
+
+For a binomial random variable $X∼Binomial(n,1/n)$ the probability of $X=0$approaches $1/e$ as nnn becomes large. Thus, $e$ can be estimated as:
+
+$$
+e = \frac{n}{\text{number of zeros in the sample}}
+$$
+
+### Implementation
+
+```{r echo=TRUE, results='markup'}
+e.est2 <- function(n) {
+  # Generate 'n' random binomial values
+  dat <- rbinom(n, n, 1/n)
+  # Count the number of zeros and calculate e
+  e.hat <- n / sum(dat == 0)
+  return(e.hat)
+}
+```
+
+## Method 3: Using Card Shuffling
+
+### Theory
+
+A derangement is a permutation in which no element appears in its original position. The probability of a derangement for a set of $n$ elements is approximately $(1/e)$ . Using this property:
+
+$\hat{e} = \frac{\text{number of shuffles}}{\text{number of derangements}}​$
+
+### Implementation
+
+```{r echo = TRUE,results='markup'}
+
+e.est3 <- function(n)  # n = #of cards
+{
+  arranged.deck <- 1:n
+  n.shuffle <- 1e3
+  derangements <- 0
+  for(i in 1:n.shuffle)   
+  {
+    shuffled.deck <- sample(arranged.deck)
+    if(sum(shuffled.deck == arranged.deck) == 0)
+    {
+      derangements <- derangements + 1
+    }
+  }
+  e.hat <- n.shuffle / derangements
+  return(e.hat)
+}
+```
+
+## Comparision of methods
+
+We now compare these three methods by estimating e for increasing sample sizes (up to 1000). We plot the results to analyze the rate of convergence.
+
+```{r echo=TRUE,results='markup'}
+
+# Initialize vectors to store estimates
+m <- 1e3
+e.hat1 <- numeric(m)
+e.hat2 <- numeric(m)
+e.hat3 <- numeric(m)
+
+# Compute estimates for each method
+for (i in 1:m) {
+  e.hat1[i] <- e.est1(i)
+  e.hat2[i] <- e.est2(i)
+  e.hat3[i] <- e.est3(i)
+}
+
+# Plot the results
+par(mfrow = c(1, 3))
+methods <- list(e.hat1, e.hat2, e.hat3)
+for (i in 1:3) {
+  plot(1:m, methods[[i]], 
+       pch = 16, ylim = c(1.5, 4.5),
+       main = paste("Method", i), 
+       xlab = "Sample size", ylab = expression(hat(e)))
+  abline(h = exp(1), col = "red", lty = 2, lwd = 2)
+  legend("topright", legend = expression(e), lty = 2, col = "red", lwd = 2)
+}
+```
+
+### These side by side plots suggests that the rate of convergence of Method 1 is very much faster than the other two methods and hence Method 1 is most efficient.
+
+### So to estimate e we can use Method 1.
+
+# 
+
+# Q2: Estimation of Pi(π)
+
+## Theory
+
+Volume of a unit d-dimesional sphere is $\frac{\pi^\frac{d}{2}}{\Gamma(\frac{d}{2}+1)}$
+
+Volume of a hyper cuboid of edge length d is $2^d$
+
+so the probability of choosing a point from the hyper cuboid which also lies inside the spehere is:
+
+$$
+p = \frac{\frac{\pi^\frac{d}{2}}{\Gamma(\frac{d}{2}+1)}}{2^d}
+$$
+
+from this,we can estimate the value of $\pi$
+
+In a 2D plane, the ratio of points inside a unit circle to the total points in a square approximates $\frac{\pi}{4}$. Generalizing this to higher dimensions, we use the volume of a hypersphere to estimate $\pi$.
+
+## Implementation
+
+```{r echo=TRUE,results='markup'}
+
+pi.est <- function(n, d)  # n = sample size, d = dimension
+{
+  sum <- 0
+  for(i in 1:n)
+  {
+    point <- runif(d, -1, 1)
+    if(norm(point, "2") < 1) sum <- sum + 1
+  }
+  p <- sum / n
+  
+  pi.hat <- (p * 2^d * gamma(d/2+1))^(2/d)
+  return(pi.hat)
+}
+```
+
+Now let's compare the value of estimated $\pi$ with increasing dimensions.
+
+```{r echo=TRUE,results='markup'}
+
+par(mfrow = c(1,2))
+#plotting pi.hat estimated in 2D with increasing sample size
+n <- 1:2e3  #vector of sample sizes
+pi.hat.2D <- numeric(length = 2e3)
+for(i in n)
+{
+  pi.hat.2D[i] <- pi.est(i, 2)
+}
+plot(n, pi.hat.2D, main = expression(paste("Estimates of ", pi," in 2D")), 
+     xlab = "Sample size", ylab = expression(hat(pi)))
+abline(h = pi, col = "red", lty = 2, lwd = 2)
+legend("topright", legend = expression(pi), lty = 2, lwd = 2, col = "red")
+#plotting pi.hat estimated in 3D with increasing sample size
+n <- 1:2e3
+pi.hat.3D <- numeric(length = 2e3)
+for(i in n)
+{
+  pi.hat.3D[i] <- pi.est(i, 3)
+}
+plot(n, pi.hat.3D, main = expression(paste("Estimates of ", pi," in 3D")), 
+     xlab = "Sample size", ylab = expression(hat(pi)))
+abline(h = pi, col = "red", lty = 2, lwd = 2)
+legend("topright", legend = expression(pi), lty = 2, lwd = 2, col = "red")
+##It seems that in 3D pi.hat converges to pi relatively faster than in 2D
+
+# Now plotting pi.hat estimated with fixed sample size 2e3 in different dimensions
+d <- 2:16   #vector of dimensions
+pi.hat <- numeric(length = 15)
+for(i in d)
+{
+  pi.hat[i-1] <- pi.est(2e3, i)
+}
+plot(d, pi.hat, pch = 16, ylim = c(2.5,4),
+     main = "Estimates of pi", 
+     xlab = "Dimension", ylab = expression(hat(pi)))
+abline(h = pi, col = "red", lty = 2, lwd = 2)
+legend("topright", legend = expression(pi), lty = 2, lwd = 2, col = "red")
+
+# Clearly estimation error is getting bigger in higher dimensions.
+# Also from the previous plots suggests large sample size will give a better estimate.
+# So we can use n = 2000 & d = 3 to get an estimate.
+estimated.pi <- pi.est(2000, 3)
+```
+
+### Upon increasing dimension while keeping the number of samples constant,the value of estimate of π seems to get further away from the original value.
+
+### And by increasing the number of samples,the value seems to converge to π.
+
+### Thereby,we conclude that estimating π in 2-D plane with n-as high as possible ,will give us the most accurate estimate of π.
+
+# Q3: Test of Randomness
+
+## Theory
+
+The run test checks whether a sequence of data is random. It evaluates the number of runs (consecutive identical elements) in a binary sequence.
+
+Here,
+
+data: The dataset to test for randomness.(Here,we genarate data using unbuilt function "rnorm".
+
+n: The number of partitions to split the dataset into.
+
+### Steps:-
+
+1.) The dataset is spit into n partitions.
+
+2.)The Run test is applied to each partition(For each partition,the test checks whether the sequence of values above or below the median is random or not)
+
+```{r echo = FALSE, warning = FALSE, message = FALSE}
+library(tseries) 
+```
+
+```{r echo=TRUE,results='markup'}
+
+
+test.randomness <- function(data, n)    # n = #partitions of the data
+{
+  #splitting the data into n many parts
+  l = length(data)
+  subdata <- vector(mode = 'list', length = n)   #empty list of length n
+  if(n > 1)
+  {
+    for(i in 1:(n-1))
+    {
+      subdata[[i]] <- data[((i-1)*floor(l/n)+1) : (i*floor(l/n))]
+    }
+  }
+  temp <- data[(n-1)*floor(l/n)+1 : l]
+  subdata[[n]] <- temp[!is.na(temp)]
+  
+  #appling run test on each of the part
+  p.val <- numeric(length = n)
+  for(i in 1:n)
+  {
+    dat <- subdata[[i]]
+    p.val[i] <- runs.test(as.factor(dat > median(dat)))$p.value
+  }
+  return(p.val)
+}
+
+
+data <- rnorm(100)
+for(i in 1:6)
+{
+  print(test.randomness(data, i))
+}
+
+
+
+```
+
+If $p>0.05$ : Fail to reject Ho.There is no significant evidence to suggest the data is non-random.
+
+### By looking at the p values we conclude that there is not significant evidence to reject H0 (:Data is random), at 5% level of significance.Hence we conclude that the data generated from N(0,1) is random.
