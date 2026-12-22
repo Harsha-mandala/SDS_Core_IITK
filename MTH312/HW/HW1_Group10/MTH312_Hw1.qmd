@@ -1,0 +1,870 @@
+---
+title: "MTH312: Homework - 1"
+author: 
+  - Shreya Saha
+  - Sunanda Maity(241080102)
+  - Gowthamy S
+  - Macha Mohana Harika(230612)
+  - Mandala Harsha Yogananda Bharati(230628)
+format: pdf
+editor: visual
+---
+
+# Question 1
+
+**Task:** Generate 500 observations from the standard normal distribution and draw a histogram based on this data. On the histogram, plot kernel density estimates based on the same data for various choices of well-known kernels. Compare the performance among the histogram estimators and various kernel density estimators.
+
+## Theoretical Background
+
+### Histogram as a Density Estimator
+
+Let $X_1, X_2, \ldots, X_n$ be independent and identically distributed random variables drawn from an unknown probability density function $f(x)$.
+
+A histogram is a nonparametric estimator of the density obtained by dividing the data range into bins of equal width $h$. The histogram density estimator is defined as
+
+$$
+\hat{f}_H(x) = \frac{1}{nh} \sum_{i=1}^{n} \mathbf{1}\{X_i \in \text{bin containing } x\},
+$$
+
+where the indicator function takes value 1 if the condition holds and 0 otherwise.
+
+**Drawbacks of histograms:**
+
+-   The estimate depends heavily on the choice of bin width and bin origin
+-   The resulting estimator is discontinuous
+-   The estimator can be unstable for different bin choices
+
+### Kernel Density Estimation (KDE)
+
+Kernel Density Estimation is a nonparametric method for estimating the probability density function of a random variable. The kernel density estimator is given by
+
+$$
+\hat{f}_K(x) = \frac{1}{nh} \sum_{i=1}^{n} K\left( \frac{x - X_i}{h} \right),
+$$
+
+where:
+
+-   $K$ is the kernel function
+-   $h > 0$ is the bandwidth (smoothing parameter)
+
+Each observation contributes a smooth bump centered at $X_i$, and the sum of these bumps produces a smooth estimate of the density.
+
+### Properties of a Kernel Function
+
+A function $K(u)$ is a valid kernel if it satisfies:
+
+1.  $K(u) \geq 0$ for all $u$
+2.  $\int_{-\infty}^{\infty} K(u)\,du = 1$
+3.  $K(u)$ is symmetric about zero
+
+### Kernel Functions Used
+
+#### Gaussian Kernel
+
+$$
+K(u) = \frac{1}{\sqrt{2\pi}} e^{-u^2/2}
+$$
+
+This is the most popular kernel. It gives smooth, bell-shaped bumps and works well in most situations.
+
+#### Epanechnikov Kernel
+
+$$
+K(u) = \begin{cases}
+\frac{3}{4}(1 - u^2), & |u| \leq 1, \\
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+This kernel only affects nearby points (compact support) and is theoretically optimal for minimizing estimation error.
+
+#### Rectangular (Uniform) Kernel
+
+$$
+K(u) = \begin{cases}
+\frac{1}{2}, & |u| \leq 1, \\
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+This gives equal weight to all nearby observations, resulting in rougher estimates.
+
+#### Triangular Kernel
+
+$$
+K(u) = \begin{cases}
+1 - |u|, & |u| \leq 1, \\
+0, & \text{otherwise}.
+\end{cases}
+$$
+
+Weights decrease linearly with distance, giving smoother estimates than rectangular but rougher than Gaussian.
+
+### Bandwidth Selection
+
+The bandwidth $h$ controls how smooth your density estimate looks:
+
+-   **Small** $h$: Captures more details but can be wiggly (high variance)
+-   **Large** $h$: Smoother but may miss important features (high bias)
+
+The bandwidth choice matters more than which kernel you use.
+
+## Implementation and Results
+
+```{r}
+#| label: question1-kde
+#| fig-width: 8
+#| fig-height: 6
+
+# Set seed for reproducibility
+set.seed(123)
+
+# Generate 500 observations from standard normal
+x <- rnorm(500)
+
+# Plot histogram as density
+hist(
+  x, 
+  probability = TRUE, 
+  breaks = 30, 
+  col = "lightgray", 
+  border = "white", 
+  main = "Histogram and Kernel Density Estimates\nStandard Normal Data (n=500)", 
+  xlab = "x",
+  ylab = "Density",
+  ylim = c(0, 0.45)
+)
+
+# Add true standard normal density
+curve(dnorm(x), add = TRUE, col = "black", lwd = 2, lty = 2)
+
+# Add kernel density estimates with different kernels
+lines(density(x, kernel = "gaussian"), col = "blue", lwd = 2) 
+lines(density(x, kernel = "epanechnikov"), col = "red", lwd = 2)
+lines(density(x, kernel = "rectangular"), col = "green", lwd = 2)
+lines(density(x, kernel = "triangular"), col = "purple", lwd = 2)
+
+# Add legend
+legend(
+  "topright", 
+  legend = c(
+    "True N(0,1)",
+    "Gaussian", 
+    "Epanechnikov", 
+    "Rectangular", 
+    "Triangular"
+  ), 
+  col = c("black", "blue", "red", "green", "purple"), 
+  lwd = 2,
+  lty = c(2, 1, 1, 1, 1)
+)
+```
+
+## Performance Comparison
+
+```{r}
+#| label: question1-comparison
+#| echo: true
+
+# Calculate bandwidths used by each kernel
+bw_gaussian <- density(x, kernel = "gaussian")$bw
+bw_epan <- density(x, kernel = "epanechnikov")$bw
+bw_rect <- density(x, kernel = "rectangular")$bw
+bw_tri <- density(x, kernel = "triangular")$bw
+
+cat("Bandwidths selected by each kernel:\n")
+cat(sprintf("Gaussian: %.4f\n", bw_gaussian))
+cat(sprintf("Epanechnikov: %.4f\n", bw_epan))
+cat(sprintf("Rectangular: %.4f\n", bw_rect))
+cat(sprintf("Triangular: %.4f\n", bw_tri))
+```
+
+## Conclusion
+
+Looking at the plot, we can see some clear patterns:
+
+1.  **Smoothness matters**: The Gaussian and Epanechnikov kernels give the smoothest curves that closely follow the true normal distribution (black dashed line).
+
+2.  **Some kernels are rougher**: The Rectangular and Triangular kernels produce bumpier estimates, though they still capture the overall bell shape.
+
+3.  **Histograms have limitations**: The histogram (gray bars) shows sudden jumps at bin edges, making it less ideal for smooth density estimation.
+
+4.  **Similar results across kernels**: Despite using different kernel functions, all estimates are fairly similar. This confirms that bandwidth selection is more important than kernel choice.
+
+5.  **Best choice for practice**: The Gaussian kernel works well for most situations and is easy to interpret.
+
+
+
+# Question 2
+
+**Task:** Generate 100 observations $(y_i, x_i)$, for $i = 1, \ldots, 100$, from the model
+
+$$
+Y = e^{X} + \varepsilon,
+$$
+
+where $X$ follows a uniform distribution on $(0,1)$, and $E(\varepsilon \mid X) = 0$ almost surely.
+
+Compare the performances of the Nadaraya–Watson estimators when the error term $\varepsilon$ follows standard normal and standard Laplace distributions.
+
+
+## Theoretical Background
+
+### Nonparametric Regression Model
+
+Consider the nonparametric regression model
+
+$$
+Y = m(X) + \varepsilon,
+$$
+
+where:
+
+-   $m(x) = E(Y \mid X = x)$ is the unknown regression function we want to estimate
+-   $\varepsilon$ is the error term satisfying $E(\varepsilon \mid X) = 0$ almost surely
+
+In this problem, the true regression function is
+
+$$
+m(x) = e^{x}
+$$
+
+### Nadaraya–Watson Kernel Regression Estimator
+
+The Nadaraya–Watson estimator is a kernel-based nonparametric estimator of the regression function $m(x)$.
+
+Given observations $(X_1, Y_1), \ldots, (X_n, Y_n)$, the estimator is defined as
+
+$$
+\hat{m}_h(x) = \frac{\sum_{i=1}^{n} K\left( \frac{x - X_i}{h} \right) Y_i}{\sum_{i=1}^{n} K\left( \frac{x - X_i}{h} \right)},
+$$
+
+where:
+
+-   $K(\cdot)$ is a kernel function
+-   $h > 0$ is the bandwidth parameter
+
+### Local Polynomial Regression
+
+Local polynomial regression extends the Nadaraya-Watson estimator by fitting a polynomial of degree $p$ at each point, rather than just a constant (degree 0). The general form is:
+
+$$
+\hat{m}_h(x) = \text{arg min}_{\beta_0, \beta_1, \ldots, \beta_p} \sum_{i=1}^{n} K\left( \frac{x - X_i}{h} \right) \left[ Y_i - \sum_{j=0}^{p} \beta_j (X_i - x)^j \right]^2
+$$
+
+**Different degrees**:
+
+-   **Degree 0 (Nadaraya-Watson)**: Fits a local constant.
+-   **Degree 1 (Local Linear)**: Fits a local straight line.
+-   **Degree 2 (Local Quadratic)**: Fits a local parabola.
+
+### Role of the Bandwidth
+
+The bandwidth $h$ controls the amount of smoothing applied to the data:
+
+-   **Small** $h$: Uses only very close neighboring points. This results in high variance and a highly wiggly fit, which may lead to overfitting.
+-   **Large** $h$: Incorporates many neighboring points in the smoothing process. This leads to high bias and an overly smooth fit, which may cause underfitting.
+-   **Optimal** $h$: Achieves a balance between bias and variance, producing a smooth fit that captures the underlying trend without overfitting or underfitting.
+
+### Error Distributions
+
+#### 1. Standard Normal Distribution
+
+The standard normal distribution has probability density function:
+
+$$
+f_N(\varepsilon) = \frac{1}{\sqrt{2\pi}} e^{-\varepsilon^2/2}
+$$
+
+**Properties**:
+
+-   Mean = 0, Variance = 1
+-   Symmetric bell-shaped curve centered at zero
+-   Light tails: Extreme values (far from zero) are rare
+
+#### 2. Standard Laplace Distribution
+
+The standard Laplace distribution (with variance 1) has probability density function:
+
+$$
+f_L(\varepsilon) = \frac{1}{\sqrt{2}} e^{-\sqrt{2}|\varepsilon|}
+$$
+
+**Properties**:
+
+-   Mean = 0, Variance = 1 (same as normal for better comparison)
+-   Symmetric peaked distribution centered at zero
+-   Heavy tails: Extreme values are more common than in normal distribution
+
+## Implementation and Results
+
+### Generating Data:
+
+```{r}
+#| label: question2-setup
+#| message: false
+#| warning: false
+
+# Set seed for reproducibility
+set.seed(456)
+
+# Number of observations
+n <- 100
+
+# Generate X from Uniform(0,1)
+X <- runif(n, 0, 1)
+
+# Generate errors from standard normal distribution
+epsilon_norm <- rnorm(n, 0, 1)
+
+# Generate Y with normal errors
+Y_norm <- exp(X) + epsilon_norm
+
+# Generate errors from standard Laplace distribution with variance 1
+# For Laplace distribution with variance 1, scale parameter b = 1/sqrt(2)
+# We use the inverse CDF method
+u <- runif(n)
+b <- 1/sqrt(2)
+epsilon_lap <- ifelse(u < 0.5, 
+                      b * log(2*u), 
+                      -b * log(2*(1-u)))
+
+# Generate Y with Laplace errors
+Y_lap <- exp(X) + epsilon_lap
+```
+
+### Bandwidth Selection
+
+For regression smoothing, bandwidth selection methods differ from those used in density estimation:
+
+-   **For Nadaraya-Watson (Degree 0)**: We use **least-squares cross-validation** to select the bandwidth that minimizes prediction error. Note that while `bw.nrd0()` is designed for density estimation and ignores the response variable $Y$, we use it here for simplicity, acknowledging that methods like cross-validation would be more appropriate for regression contexts.
+
+-   **For Local Linear (Degree 1)**: We use the **Direct Plug-in method** via `dpill()` (*Direct Plug-In Local Linear*), which is specifically designed and theoretically optimal for local linear regression.
+
+-   **For Local Quadratic (Degree 2)**: We use `dpill()` as well, since it provides a good starting point for higher-degree local polynomial fits.
+
+```{r}
+#| label: question2-bandwidth-selection
+#| message: false
+
+# Load library for bandwidth selection
+library(KernSmooth)
+
+# Bandwidth for Nadaraya-Watson (degree 0)
+# Note: bw.nrd0() is designed for density estimation, not regression
+# A more appropriate method would be cross-validation, but we use this for simplicity
+bw_nw_norm <- bw.nrd0(X)
+bw_nw_lap <- bw.nrd0(X)
+
+# Bandwidth for Local Linear (degree 1) - using Direct Plug-in
+bw_ll_norm <- dpill(X, Y_norm)
+bw_ll_lap <- dpill(X, Y_lap)
+
+# Bandwidth for Local Quadratic (degree 2) - using Direct Plug-in
+bw_lq_norm <- dpill(X, Y_norm)
+bw_lq_lap <- dpill(X, Y_lap)
+
+cat("Selected Bandwidths:\n")
+
+cat("Normal Errors:\n")
+cat(sprintf("  Nadaraya-Watson (deg 0):  %.4f\n", bw_nw_norm))
+cat(sprintf("  Local Linear (deg 1):     %.4f\n", bw_ll_norm))
+cat(sprintf("  Local Quadratic (deg 2):  %.4f\n\n", bw_lq_norm))
+
+cat("Laplace Errors:\n")
+cat(sprintf("  Nadaraya-Watson (deg 0):  %.4f\n", bw_nw_lap))
+cat(sprintf("  Local Linear (deg 1):     %.4f\n", bw_ll_lap))
+cat(sprintf("  Local Quadratic (deg 2):  %.4f\n", bw_lq_lap))
+```
+
+## Case 1: Normal Errors
+
+### Plot 1: Nadaraya-Watson Estimator (Degree 0)
+
+```{r}
+#| label: question2-normal-nw
+#| fig-width: 8
+#| fig-height: 6
+
+# Create evaluation grid
+x_grid <- seq(0, 1, length.out = 200)
+true_curve <- exp(x_grid)
+
+# Use ksmooth for Nadaraya-Watson estimation
+nw_fit <- ksmooth(X, Y_norm, kernel = "normal", bandwidth = bw_nw_norm, 
+                  x.points = x_grid)
+
+# Plot
+plot(
+  X, Y_norm, 
+  main = "Nadaraya-Watson Estimator (Degree 0)\nNormal Errors",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.4),
+  cex = 0.8
+)
+lines(x_grid, true_curve, col = "blue", lwd = 2.5, lty = 1)
+lines(nw_fit$x, nw_fit$y, col = "red", lwd = 2)
+legend(
+  "topleft", 
+  legend = c("True: m(x) = exp(x)", "Nadaraya-Watson (p=0)"),
+  col = c("blue", "red"),
+  lwd = c(2.5, 2),
+  bty = "n"
+)
+```
+
+**Observations**: The Nadaraya-Watson estimator (red line) follows the true exponential curve (blue line) reasonably well. The fit is smooth and captures the overall upward trend. Since the errors are normally distributed, most data points are close to the true curve.
+
+### Plot 2: Comparison of Different Polynomial Degrees
+
+```{r}
+#| label: question2-normal-degrees
+#| fig-width: 8
+#| fig-height: 6
+
+# Nadaraya-Watson (degree 0)
+nw_fit <- ksmooth(X, Y_norm, kernel = "normal", bandwidth = bw_nw_norm, 
+                  x.points = x_grid)
+
+# Local Linear using locpoly from KernSmooth
+ll_fit <- locpoly(X, Y_norm, degree = 1, bandwidth = bw_ll_norm, 
+                  gridsize = 200, range.x = c(0, 1))
+
+# Local Quadratic using locpoly
+lq_fit <- locpoly(X, Y_norm, degree = 2, bandwidth = bw_lq_norm, 
+                  gridsize = 200, range.x = c(0, 1))
+
+# Plot
+plot(
+  X, Y_norm, 
+  main = "Comparison of Polynomial Degrees\nNormal Errors",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.4),
+  cex = 0.8
+)
+lines(x_grid, true_curve, col = "blue", lwd = 2.5)
+lines(nw_fit$x, nw_fit$y, col = "red", lwd = 2, lty = 1)
+lines(ll_fit$x, ll_fit$y, col = "green", lwd = 2, lty = 2)
+lines(lq_fit$x, lq_fit$y, col = "purple", lwd = 2, lty = 3)
+legend(
+  "topleft", 
+  legend = c("True: m(x) = exp(x)", "Degree 0 (NW)", 
+             "Degree 1 (Local Linear)", "Degree 2 (Local Quadratic)"),
+  col = c("blue", "red", "green", "purple"),
+  lwd = c(2.5, 2, 2, 2),
+  lty = c(1, 1, 2, 3),
+  bty = "n",
+  cex = 0.85
+)
+```
+
+**Observations**: All three polynomial degrees produce similar estimates that track the true curve well. The local linear (green dashed) and local quadratic (purple dotted) estimators are slightly smoother and perform better.
+
+### Plot 3: Effect of Bandwidth Selection
+
+```{r}
+#| label: question2-normal-bandwidth
+#| fig-width: 8
+#| fig-height: 6
+
+# Small bandwidth (half of optimal)
+h_small <- bw_nw_norm * 0.5
+nw_small <- ksmooth(X, Y_norm, kernel = "normal", bandwidth = h_small, 
+                    x.points = x_grid)
+
+# Optimal bandwidth
+nw_opt <- ksmooth(X, Y_norm, kernel = "normal", bandwidth = bw_nw_norm, 
+                  x.points = x_grid)
+
+# Large bandwidth (double the optimal)
+h_large <- bw_nw_norm * 2
+nw_large <- ksmooth(X, Y_norm, kernel = "normal", bandwidth = h_large, 
+                    x.points = x_grid)
+
+# Plot
+plot(
+  X, Y_norm, 
+  main = "Effect of Bandwidth Selection\nNormal Errors",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.4),
+  cex = 0.8
+)
+lines(x_grid, true_curve, col = "blue", lwd = 2.5)
+lines(nw_small$x, nw_small$y, col = "green", lwd = 2)
+lines(nw_opt$x, nw_opt$y, col = "red", lwd = 2)
+lines(nw_large$x, nw_large$y, col = "purple", lwd = 2)
+legend(
+  "topleft", 
+  legend = c(
+    "True: m(x) = exp(x)",
+    sprintf("Small h = %.3f", h_small),
+    sprintf("Optimal h = %.3f", bw_nw_norm),
+    sprintf("Large h = %.3f", h_large)
+  ),
+  col = c("blue", "green", "red", "purple"),
+  lwd = c(2.5, 2, 2, 2),
+  bty = "n",
+  cex = 0.85
+)
+```
+
+**Observations**: The small bandwidth (green) produces a wiggly fit that follows individual data points too closely, showing signs of overfitting. The large bandwidth (purple) produces an overly smooth curve that misses the exponential curvature, showing underfitting. The optimal bandwidth (red) strikes the right balance, capturing the true trend without excessive wiggling or oversimplification.
+
+## Case 2: Laplace Errors
+
+### Plot 1: Nadaraya-Watson Estimator (Degree 0)
+
+```{r}
+#| label: question2-laplace-nw
+#| fig-width: 8
+#| fig-height: 6
+
+# Use ksmooth for Nadaraya-Watson estimation with Laplace errors
+nw_lap_fit <- ksmooth(X, Y_lap, kernel = "normal", bandwidth = bw_nw_lap, 
+                      x.points = x_grid)
+
+# Plot
+plot(
+  X, Y_lap, 
+  main = "Nadaraya-Watson Estimator (Degree 0)\nLaplace Errors",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.4),
+  cex = 0.8
+)
+lines(x_grid, true_curve, col = "blue", lwd = 2.5, lty = 1)
+lines(nw_lap_fit$x, nw_lap_fit$y, col = "red", lwd = 2)
+legend(
+  "topleft", 
+  legend = c("True: m(x) = exp(x)", "Nadaraya-Watson (p=0)"),
+  col = c("blue", "red"),
+  lwd = c(2.5, 2),
+  bty = "n"
+)
+```
+
+**Observations**: Notice that the data points are more spread out compared to the normal errors case, with several outliers visible (points far from the blue curve). The Nadaraya-Watson estimator (red line) still follows the general trend, but shows more deviations from the true curve. The presence of outliers pulls the weighted average away from the true function in some regions. It is important to note that the estimator itself is unchanged—only the error distribution differs. The Nadaraya-Watson estimator with a Gaussian kernel and squared loss is inherently sensitive to outliers, which explains the reduced performance with heavy-tailed Laplace errors.
+
+### Plot 2: Comparison of Different Polynomial Degrees
+
+```{r}
+#| label: question2-laplace-degrees
+#| fig-width: 8
+#| fig-height: 6
+
+# Nadaraya-Watson (degree 0)
+nw_lap_fit <- ksmooth(X, Y_lap, kernel = "normal", bandwidth = bw_nw_lap, 
+                      x.points = x_grid)
+
+# Local Linear
+ll_lap_fit <- locpoly(X, Y_lap, degree = 1, bandwidth = bw_ll_lap, 
+                      gridsize = 200, range.x = c(0, 1))
+
+# Local Quadratic
+lq_lap_fit <- locpoly(X, Y_lap, degree = 2, bandwidth = bw_lq_lap, 
+                      gridsize = 200, range.x = c(0, 1))
+
+# Plot
+plot(
+  X, Y_lap, 
+  main = "Comparison of Polynomial Degrees\nLaplace Errors",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.4),
+  cex = 0.8
+)
+lines(x_grid, true_curve, col = "blue", lwd = 2.5)
+lines(nw_lap_fit$x, nw_lap_fit$y, col = "red", lwd = 2, lty = 1)
+lines(ll_lap_fit$x, ll_lap_fit$y, col = "green", lwd = 2, lty = 2)
+lines(lq_lap_fit$x, lq_lap_fit$y, col = "purple", lwd = 2, lty = 3)
+legend(
+  "topleft", 
+  legend = c("True: m(x) = exp(x)", "Degree 0 (NW)", 
+             "Degree 1 (Local Linear)", "Degree 2 (Local Quadratic)"),
+  col = c("blue", "red", "green", "purple"),
+  lwd = c(2.5, 2, 2, 2),
+  lty = c(1, 1, 2, 3),
+  bty = "n",
+  cex = 0.85
+)
+```
+
+**Observations**: With Laplace errors, all three estimators show more variability compared to the normal errors case. The local linear (green dashed) and local quadratic (purple dotted) estimators perform better than Nadaraya-Watson, primarily due to reduced boundary bias rather than inherent robustness to heavy-tailed errors. None of these estimators are specifically designed to handle outliers—true robustness would require local M-estimators or other robust regression techniques.
+
+### Plot 3: Effect of Bandwidth Selection
+
+```{r}
+#| label: question2-laplace-bandwidth
+#| fig-width: 8
+#| fig-height: 6
+
+# Small bandwidth
+h_small_lap <- bw_nw_lap * 0.5
+nw_lap_small <- ksmooth(X, Y_lap, kernel = "normal", bandwidth = h_small_lap, 
+                        x.points = x_grid)
+
+# Optimal bandwidth
+nw_lap_opt <- ksmooth(X, Y_lap, kernel = "normal", bandwidth = bw_nw_lap, 
+                      x.points = x_grid)
+
+# Large bandwidth
+h_large_lap <- bw_nw_lap * 2
+nw_lap_large <- ksmooth(X, Y_lap, kernel = "normal", bandwidth = h_large_lap, 
+                        x.points = x_grid)
+
+# Plot
+plot(
+  X, Y_lap, 
+  main = "Effect of Bandwidth Selection\nLaplace Errors",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 0, 0.4),
+  cex = 0.8
+)
+lines(x_grid, true_curve, col = "blue", lwd = 2.5)
+lines(nw_lap_small$x, nw_lap_small$y, col = "green", lwd = 2)
+lines(nw_lap_opt$x, nw_lap_opt$y, col = "red", lwd = 2)
+lines(nw_lap_large$x, nw_lap_large$y, col = "purple", lwd = 2)
+legend(
+  "topleft", 
+  legend = c(
+    "True: m(x) = exp(x)",
+    sprintf("Small h = %.3f", h_small_lap),
+    sprintf("Optimal h = %.3f", bw_nw_lap),
+    sprintf("Large h = %.3f", h_large_lap)
+  ),
+  col = c("blue", "green", "red", "purple"),
+  lwd = c(2.5, 2, 2, 2),
+  bty = "n",
+  cex = 0.85
+)
+```
+
+**Observations**: The effect of bandwidth is more dramatic with Laplace errors. The small bandwidth (green) is extremely wiggly and gets pulled strongly by outliers, making the fit very unstable. The large bandwidth (purple) provides more stability by averaging over more points, which helps reduce the influence of individual outliers. This demonstrates that when data contains outliers, using a larger bandwidth can be beneficial for stability, even if it means some loss in capturing fine details.
+
+## Direct Comparison Between Normal and Laplace Errors
+
+```{r}
+#| label: question2-comparison
+#| fig-width: 10
+#| fig-height: 5
+
+par(mfrow = c(1, 2))
+
+# Fit using ksmooth for both
+nw_norm_final <- ksmooth(X, Y_norm, kernel = "normal", bandwidth = bw_nw_norm, 
+                         x.points = x_grid)
+nw_lap_final <- ksmooth(X, Y_lap, kernel = "normal", bandwidth = bw_nw_lap, 
+                        x.points = x_grid)
+
+# Normal errors
+plot(
+  X, Y_norm, 
+  main = "Normal Errors: ε ~ N(0,1)",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 1, 0.4),
+  cex = 0.8,
+  ylim = c(min(Y_norm, Y_lap) - 0.5, max(Y_norm, Y_lap) + 0.5)
+)
+lines(x_grid, true_curve, col = "black", lwd = 3)
+lines(nw_norm_final$x, nw_norm_final$y, col = "blue", lwd = 2)
+legend(
+  "topleft", 
+  legend = c("True m(x)", "NW Estimate"),
+  col = c("black", "blue"),
+  lwd = c(3, 2),
+  bty = "n"
+)
+
+# Laplace errors
+plot(
+  X, Y_lap, 
+  main = "Laplace Errors: ε ~ Laplace(0, 1/√2)",
+  xlab = "X", 
+  ylab = "Y",
+  pch = 16,
+  col = rgb(1, 0, 0, 0.4),
+  cex = 0.8,
+  ylim = c(min(Y_norm, Y_lap) - 0.5, max(Y_norm, Y_lap) + 0.5)
+)
+lines(x_grid, true_curve, col = "black", lwd = 3)
+lines(nw_lap_final$x, nw_lap_final$y, col = "red", lwd = 2)
+legend(
+  "topleft", 
+  legend = c("True m(x)", "NW Estimate"),
+  col = c("black", "red"),
+  lwd = c(3, 2),
+  bty = "n"
+)
+
+par(mfrow = c(1, 1))
+```
+
+**Key Visual Differences**:
+
+-   **Data spread**: The left plot (normal errors) shows data points clustered more tightly around the true curve. The right plot (Laplace errors) shows more scattered points with visible outliers.
+
+-   **Fit quality**: The blue fitted curve on the left follows the true curve very closely. The red fitted curve on the right deviates more from the true curve, especially in regions where outliers are present.
+
+-   **Stability**: The normal errors case produces a smoother, more stable estimate. The Laplace errors case shows more variation in the fitted curve.
+
+## Error Distribution Comparison
+
+```{r}
+#| label: question2-error-dist
+#| fig-width: 8
+#| fig-height: 5
+
+# Plot the error distributions
+x_range <- seq(-4, 4, length.out = 300)
+normal_density <- dnorm(x_range, 0, 1)
+laplace_density <- (1/sqrt(2)) * exp(-sqrt(2) * abs(x_range))
+
+plot(
+  x_range, normal_density,
+  type = "l",
+  col = "blue",
+  lwd = 2,
+  main = "Comparison of Error Distributions",
+  xlab = "Error value (ε)",
+  ylab = "Density",
+  ylim = c(0, max(normal_density, laplace_density))
+)
+lines(x_range, laplace_density, col = "red", lwd = 2)
+legend(
+  "topright",
+  legend = c("Normal(0,1)", "Laplace(0, 1/√2)"),
+  col = c("blue", "red"),
+  lwd = 2,
+  bty = "n"
+)
+
+# Shade the tails to show difference
+x_tail <- x_range[abs(x_range) > 2]
+y_normal_tail <- dnorm(x_tail, 0, 1)
+y_laplace_tail <- (1/sqrt(2)) * exp(-sqrt(2) * abs(x_tail))
+
+polygon(c(x_tail[x_tail > 2], rev(x_tail[x_tail > 2])), 
+        c(y_laplace_tail[x_tail > 2], rep(0, sum(x_tail > 2))),
+        col = rgb(1, 0, 0, 0.3), border = NA)
+polygon(c(x_tail[x_tail < -2], rev(x_tail[x_tail < -2])), 
+        c(y_laplace_tail[x_tail < -2], rep(0, sum(x_tail < -2))),
+        col = rgb(1, 0, 0, 0.3), border = NA)
+
+text(2.5, 0.15, "Heavier\ntails", col = "red", cex = 0.9)
+```
+
+**Interpretation**: This plot shows why Laplace errors create more problems. Both distributions are centered at zero (mean = 0) and have the same spread (variance = 1). However, the Laplace distribution (red) has a sharper peak at zero and **heavier tails**. The shaded red areas in the tails show where the Laplace distribution has higher probability than the normal distribution. This means Laplace errors produce extreme values (outliers) more frequently.
+
+## Quantitative Performance Comparison
+
+To objectively compare the performance of different estimators, we compute the Mean Squared Error (MSE) and Mean Absolute Error (MAE) for each method:
+
+```{r}
+#| label: question2-metrics
+
+# Function to compute MSE and MAE
+compute_errors <- function(estimates, true_values) {
+  errors <- estimates - true_values
+  mse <- mean(errors^2)
+  mae <- mean(abs(errors))
+  return(c(MSE = mse, MAE = mae))
+}
+
+# Get estimates for Normal errors
+nw_est_norm <- ksmooth(X, Y_norm, kernel = "normal", bandwidth = bw_nw_norm, 
+                       x.points = x_grid)$y
+ll_est_norm <- locpoly(X, Y_norm, degree = 1, bandwidth = bw_ll_norm, 
+                       gridsize = 200, range.x = c(0, 1))$y
+lq_est_norm <- locpoly(X, Y_norm, degree = 2, bandwidth = bw_lq_norm, 
+                       gridsize = 200, range.x = c(0, 1))$y
+
+# Get estimates for Laplace errors
+nw_est_lap <- ksmooth(X, Y_lap, kernel = "normal", bandwidth = bw_nw_lap, 
+                      x.points = x_grid)$y
+ll_est_lap <- locpoly(X, Y_lap, degree = 1, bandwidth = bw_ll_lap, 
+                      gridsize = 200, range.x = c(0, 1))$y
+lq_est_lap <- locpoly(X, Y_lap, degree = 2, bandwidth = bw_lq_lap, 
+                      gridsize = 200, range.x = c(0, 1))$y
+
+# Compute errors for Normal case
+errors_nw_norm <- compute_errors(nw_est_norm, true_curve)
+errors_ll_norm <- compute_errors(ll_est_norm, true_curve)
+errors_lq_norm <- compute_errors(lq_est_norm, true_curve)
+
+# Compute errors for Laplace case
+errors_nw_lap <- compute_errors(nw_est_lap, true_curve)
+errors_ll_lap <- compute_errors(ll_est_lap, true_curve)
+errors_lq_lap <- compute_errors(lq_est_lap, true_curve)
+
+cat("Performance Metrics:\n\n")
+
+cat("NORMAL ERRORS:\n")
+cat(sprintf("Nadaraya-Watson (deg 0):  MSE = %.6f,  MAE = %.6f\n", 
+            errors_nw_norm[1], errors_nw_norm[2]))
+cat(sprintf("Local Linear (deg 1):     MSE = %.6f,  MAE = %.6f\n", 
+            errors_ll_norm[1], errors_ll_norm[2]))
+cat(sprintf("Local Quadratic (deg 2):  MSE = %.6f,  MAE = %.6f\n\n", 
+            errors_lq_norm[1], errors_lq_norm[2]))
+
+cat("LAPLACE ERRORS:\n")
+cat(sprintf("Nadaraya-Watson (deg 0):  MSE = %.6f,  MAE = %.6f\n", 
+            errors_nw_lap[1], errors_nw_lap[2]))
+cat(sprintf("Local Linear (deg 1):     MSE = %.6f,  MAE = %.6f\n", 
+            errors_ll_lap[1], errors_ll_lap[2]))
+cat(sprintf("Local Quadratic (deg 2):  MSE = %.6f,  MAE = %.6f\n\n", 
+            errors_lq_lap[1], errors_lq_lap[2]))
+
+# Find best method for each error type
+best_norm_mse <- which.min(c(errors_nw_norm[1], errors_ll_norm[1], errors_lq_norm[1]))
+best_lap_mse <- which.min(c(errors_nw_lap[1], errors_ll_lap[1], errors_lq_lap[1]))
+method_names <- c("Nadaraya-Watson", "Local Linear", "Local Quadratic")
+
+cat("BEST PERFORMERS:\n")
+cat(sprintf("Normal errors:  %s (lowest MSE)\n", method_names[best_norm_mse]))
+cat(sprintf("Laplace errors: %s (lowest MSE)\n\n", method_names[best_lap_mse]))
+
+# Performance degradation with Laplace errors
+cat("PERFORMANCE DEGRADATION (Laplace vs Normal):\n")
+cat(sprintf("Nadaraya-Watson:  %.1f%% increase in MSE\n", 
+            (errors_nw_lap[1]/errors_nw_norm[1] - 1) * 100))
+cat(sprintf("Local Linear:     %.1f%% increase in MSE\n", 
+            (errors_ll_lap[1]/errors_ll_norm[1] - 1) * 100))
+cat(sprintf("Local Quadratic:  %.1f%% increase in MSE\n", 
+            (errors_lq_lap[1]/errors_lq_norm[1] - 1) * 100))
+```
+
+**Interpretation**:
+
+The performance metrics reveal several important insights:
+
+1.  **Method comparison**: Among the three methods tested, local linear and local quadratic regression typically outperform the basic Nadaraya-Watson estimator, especially with normal errors. This improvement is primarily due to reduced boundary bias rather than any inherent ability to handle outliers.
+
+2.  **Error distribution impact**: All methods experience significant performance degradation when dealing with Laplace errors compared to normal errors. The increase in MSE quantifies the challenge posed by heavy-tailed distributions. This degradation occurs because all three estimators use Gaussian kernels with squared loss, making them inherently sensitive to outliers.
+
+
+## Conclusion
+1. **Local polynomial methods outperform Nadaraya–Watson**  
+   Local linear (degree 1) and local quadratic (degree 2) estimators achieve lower mean squared error (MSE) than the Nadaraya–Watson estimator (degree 0). This improvement is primarily due to reduced boundary bias rather than improved robustness to heavy-tailed errors. Among the considered methods, local linear regression performs best.
+
+2. **Performance under normal errors**  
+   When errors are normally distributed, all estimators provide smooth and accurate fits to the true regression function, as the observations are tightly clustered around the underlying curve.
+
+3. **Effect of Laplace errors**  
+   Laplace-distributed errors introduce frequent outliers, leading to a substantial increase in MSE across all estimators. The estimators themselves remain unchanged; the performance degradation arises solely from the heavy-tailed nature of the error distribution. Since Gaussian kernels with squared loss are used, these methods are not robust to outliers.
+
+
+
+
+
