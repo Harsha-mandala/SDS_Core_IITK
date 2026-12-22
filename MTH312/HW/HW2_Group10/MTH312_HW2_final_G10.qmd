@@ -1,0 +1,1363 @@
+---
+title: "MTH312 Homework 2 Group 10"
+author:
+  - "Sunanda Maity (241080102)"
+  - "Shreya Saha (241080095)"
+  - "Gowthamy S (241080068)"
+  - "Macha Mohana Harika (230612)"
+  - "Mandala Harsha Yogananda Bharati (230628)"
+format: pdf
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+# Question 1
+
+**Task: Download a real dataset consisting of outliers or influential
+observations which is suitable for fitting multiple linear regression
+models. Draw regression quantile lines for various choices of quantile
+indices and interpret the results obtained.**
+
+# Answer:
+
+# Overview
+
+**Regression analysis** is a fundamental statistical tool for studying
+the relationship between a response variable and one or more explanatory
+variables. The classical ordinary least squares (OLS) approach estimates
+the **conditional mean** of the response and provides an average
+description of the relationship between variables.
+
+However, in many real-world datasets, the variability of the response is
+not constant and the data often contain **outliers**,
+**heteroscedasticity**, or **asymmetric distributions**. In such
+situations, the mean alone fails to adequately capture the underlying
+structure of the data and may lead to incomplete or misleading
+conclusions.
+
+**Quantile regression** offers a more **comprehensive alternative** by
+estimating different conditional quantiles of the response variable.
+Instead of focusing solely on the center of the distribution, it allows
+us to examine how covariates influence the lower, median, and upper
+tails separately. This provides deeper insight into heterogeneous
+effects and yields a fuller understanding of the conditional
+distribution.
+
+Therefore, **Quantile regression** serves as a robust and informative
+extension of classical regression, particularly in the presence of
+non-normality and influential observations.
+
+# Theoretical Background
+
+## Multiple Linear Regression
+
+Let $Y$ denote the response variable and $X_1, X_2$ be predictors. The
+model is: $$
+Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \varepsilon, \quad \text{where } \varepsilon \sim N(0, \sigma^2)
+$$
+
+The ordinary least squares (OLS) estimator minimizes:
+
+$$\sum_{i=1}^{n} (y_i - x_i^\top \beta)^2$$
+
+### Limitations
+
+-   Sensitive to extreme observations
+-   Estimates only the mean
+-   Cannot describe behaviour of tails
+
+## Quantile Regression
+
+For a quantile level $\tau \in (0,1)$, quantile regression estimates
+$Q_\tau(Y|X)$ by minimizing:
+
+$$\sum_{i=1}^{n} \rho_\tau(y_i - x_i^\top \beta)$$
+
+### The Check Loss Function
+
+The objective function above minimizes an asymmetric absolute loss,
+commonly called the **check loss**. It is defined as:
+$$\rho_\tau(u) = u(\tau - I(u < 0))$$
+
+**Where:**
+
+-   $u = y - x^\top \beta$ is the residual.
+-   $\tau \in (0, 1)$ is the quantile level.
+-   $I(u < 0)$ is the indicator function.
+
+**Piecewise Form:** The check loss can be written as:
+$$\rho_\tau(u) = \begin{cases} \tau u, & u \geq 0 \\ (\tau - 1)u, & u < 0 \end{cases}$$
+
+**Or equivalently:**
+$$\rho_\tau(u) = \begin{cases} \tau |u|, & u \geq 0 \\ (1 - \tau) |u|, & u < 0 \end{cases}$$
+
+**Interpretation of the Objective Function**
+
+Unlike ordinary least squares (OLS), which minimizes squared residuals
+and estimates the conditional mean, **quantile regression** assigns
+**different penalties** to positive and negative residuals depending on
+the value of $\tau$.
+
+### **How the Weighting Works**
+
+-   **Median Estimation:** When $\tau = 0.5$, the estimator corresponds
+    to the **conditional median**.
+-   **Lower Quantiles:** For smaller values of $\tau$, greater weight is
+    given to negative residuals, producing lower conditional quantiles.
+-   **Upper Quantiles:** Larger values of $\tau$ assign more weight to
+    positive residuals to estimate the upper quantiles of the
+    distribution.
+
+# Data Description
+
+We use the **Boston Housing dataset** from the `MASS` package.
+
+### Variables used
+
+-   `medv`: median house price (response)
+-   `lstat`: lower status population (%)
+-   `rm`: average number of rooms
+
+The response variable `medv` represents the median house value (in
+\$1000s).
+
+The predictor `lstat` denotes the **percentage of lower status
+population** in a neighborhood and captures socioeconomic disadvantage.
+Higher values indicate poorer areas and are expected to reduce house
+prices.
+
+The predictor `rm` represents the **average number of rooms per
+dwelling** and serves as a proxy for house size. Larger homes typically
+command higher prices, so a positive relationship is expected.
+
+### Choice of dataset
+
+The Boston Housing dataset was chosen because it contains outliers,
+heteroscedasticity, and unequal variability in house prices. These
+features violate the assumptions of classical regression and make
+quantile regression more appropriate, as it allows modeling of different
+parts of the conditional distribution rather than only the mean.
+
+# Implementation
+
+## Load Libraries and Data
+
+```{r}
+#| message: false
+#| warning: false
+library(MASS)
+library(quantreg)
+library(ggplot2)
+library(dplyr)
+
+data(Boston)
+head(Boston)
+
+
+# Exploratory Data Analysis
+
+## Scatter Plot
+
+ggplot(Boston, aes(lstat, medv)) +
+  geom_point(alpha = 0.5, color = "steelblue") +
+  labs(title = "Scatter Plot of House Price vs lstat",
+       x = "Lower Status Population (%)",
+       y = "Median Value ($1000s)") +
+  theme_minimal()
+```
+
+### Observation
+
+**Negative Trend:** There is a clear negative (inverse) relationship
+between lstat and medv. As the percentage of the lower status population
+increases, the median house value tends to decrease.
+
+**Non-linear Relationship:** The relationship appears slightly
+curvilinear rather than strictly linear, suggesting that house prices
+drop more sharply at lower levels of lstat.
+
+**Unequal Spread (Heteroscedasticity):** The variability of house prices
+is much higher at low values of lstat and narrows as lstat increases.
+This violation of the constant variance assumption makes OLS less
+reliable.
+
+**Presence of Outliers Effects:** There is a visible "ceiling" effect
+where several observations are capped at a house price of 50 (\$50,000),
+creating a horizontal line of data points at the top of the plot.
+
+**Skewed Distribution:** The data points are more densely packed at the
+lower end of house prices, indicating an asymmetric distribution.
+
+### Conclusion:
+
+Due to the heteroscedasticity and the influence of the capped
+observations (outliers), modeling only the conditional mean via OLS is
+insufficient. Quantile regression is appropriate here as it will allow
+us to see how these factors affect different price segments of the
+housing market.
+
+Thus quantile regression is appropriate.
+
+# Model Fitting
+
+## Ordinary Least Squares
+
+```{r}
+
+lm_fit <- lm(medv ~ lstat + rm, data = Boston)
+summary(lm_fit)
+
+
+```
+
+### OLS Interpretation
+
+The OLS estimates show that `lstat` has a negative and statistically
+significant effect on house prices, while `rm` has a positive and
+significant effect. Specifically, a one-unit increase in `lstat`
+decreases the median house value by approximately 0.64 units, whereas
+one additional room increases the value by about 5.09 units on average.
+
+Both predictors are highly significant (p \< 0.001), indicating strong
+evidence of association. The model explains about 64% of the variability
+in house prices (R² = 0.64).
+
+## Quantile Regression ($\tau$ = 0.1, 0.25, 0.5, 0.75 0.9)
+
+```{r}
+
+taus <- c(0.1, 0.25, 0.5, 0.75, 0.9)
+rq_fit <- rq(medv ~ lstat + rm, data = Boston, tau = taus)
+
+summary(rq_fit)
+
+```
+
+### Quantile Regression Interpretation
+
+The quantile regression results reveal heterogeneous effects across the
+distribution of house prices.
+
+For the **lower quantile (**$\tau$ = 0.1), the negative effect of
+`lstat` is stronger, indicating that lower-priced houses are more
+sensitive to socioeconomic disadvantages.
+
+For the l**ower-middle quantile (**$\tau$ = 0.25), the negative impact
+of `lstat` remains relatively strong, similar to the lowest quantile,
+indicating that houses in the lower portion of the market are still
+highly sensitive to socioeconomic disadvantages. The positive effect of
+`rm` is present but moderate, suggesting that additional rooms increase
+prices, though not as strongly as for higher-priced homes.
+
+For the **median (**$\tau$ = 0.5), the effects are similar to the OLS
+estimates, as expected since OLS approximates the center of the
+distribution.
+
+For the **upper-middle quantile (**$\tau$ = 0.75), the magnitude of the
+`lstat` coefficient decreases substantially, showing that relatively
+expensive houses are less affected by socioeconomic status. In contrast,
+the coefficient of `rm` becomes much larger, indicating that the number
+of rooms plays a more important role in determining prices for
+higher-valued properties.
+
+For the **upper quantile (**$\tau$ = 0.9), the magnitude of the `lstat`
+coefficient becomes smaller, suggesting that higher-priced houses are
+less affected. At the same time, the positive effect of `rm` becomes
+larger, implying that additional rooms matter more for expensive houses.
+
+These results demonstrate that the impact of predictors is not constant
+across the distribution, which justifies the use of quantile regression
+over classical mean regression.
+
+# Regression Quantile Lines
+
+To clearly visualize the effect of `lstat`, we fix `rm` at its median.
+
+```{r}
+#| message: false
+#| warning: false
+lstat_grid <- seq(min(Boston$lstat), max(Boston$lstat), length.out = 200)
+rm_med <- median(Boston$rm)
+newdata <- data.frame(lstat = lstat_grid, rm = rm_med)
+
+# Predict values
+pred_lm  <- predict(lm_fit, newdata)
+pred_q10 <- predict(rq(medv ~ lstat + rm, Boston, tau=0.1), newdata)
+pred_q25 <- predict(rq(medv ~ lstat + rm, Boston, tau = 0.25), newdata)
+pred_q50 <- predict(rq(medv ~ lstat + rm, Boston, tau=0.5), newdata)
+pred_q75 <- predict(rq(medv ~ lstat + rm, Boston, tau = 0.75), newdata)
+pred_q90 <- predict(rq(medv ~ lstat + rm, Boston, tau=0.9), newdata)
+```
+
+# Diagram: OLS vs Quantile Regression Lines
+
+```{r}
+#| label: visual-comparison
+#| warning: false
+
+plot_df <- data.frame(
+  lstat = lstat_grid,
+  OLS = pred_lm,      
+  Tau_0.1 = pred_q10,
+  Tau_0.25= pred_q25,
+  Tau_0.5 = pred_q50,
+  Tau_0.75= pred_q75,
+  Tau_0.9 = pred_q90
+)
+
+ggplot(Boston, aes(lstat, medv)) +
+  geom_point(alpha = 0.2) +
+
+  geom_line(data = plot_df, aes(lstat, OLS, color = "OLS"), size = 1) +
+  geom_line(data = plot_df, aes(lstat, Tau_0.1, color = "Q 0.1"), linetype = "dashed") +
+  geom_line(data = plot_df, aes(lstat, Tau_0.25, color = "Q 0.25"), linetype = "dashed") +
+  geom_line(data = plot_df, aes(lstat, Tau_0.5, color = "Q 0.5"), linetype = "dotted") +
+  geom_line(data = plot_df, aes(lstat, Tau_0.75, color = "Q 0.75"), linetype = "dashed") +
+  geom_line(data = plot_df, aes(lstat, Tau_0.9, color = "Q 0.9"), linetype = "dotdash") +
+
+  scale_color_manual(values = c(
+    "OLS"   = "red",
+    "Q 0.1" = "blue",
+    "Q 0.25"= "orange",
+    "Q 0.5" = "darkgreen",
+    "Q 0.75"= "brown",
+    "Q 0.9" = "purple"
+  )) +
+  
+  labs(title = "OLS and Quantile Regression Lines",
+       subtitle = "Effect of lstat while holding rm constant",
+       x = "lstat", 
+       y = "medv", 
+       color = "Models") +
+  theme_minimal()
+
+
+```
+
+This diagram clearly shows how the regression lines differ across
+quantiles.
+
+# Interpretation & Conclusion
+
+From the fitted models:
+
+The plot shows the relationship between the percentage of lower status
+population (lstat) and the median house value (medv). The overall
+pattern indicates a **negative association**, meaning that house prices
+decrease as the proportion of lower status population increases.
+
+The **red solid line (OLS)** represents the classical least squares
+regression, which **estimates the conditional mean** of house prices. It
+shows an average declining trend across the data.
+
+The quantile regression lines reveal additional insights:
+
+-   The **0.1 quantile (blue dashed)** line is steeper, indicating that
+    lower-priced houses decline more rapidly with increasing lstat.
+    Hence, poorer neighborhoods are more sensitive to socioeconomic
+    conditions.
+
+-   The **0.25 quantile (orange dashed)** line also shows a relatively
+    steep downward slope, though slightly less steep than the 0.1
+    quantile. This indicates that lower-middle priced houses remain
+    quite sensitive to increases in lstat, suggesting that socioeconomic
+    disadvantages still have a substantial negative effect in this
+    segment of the market.
+
+-   The **0.5 quantile (green dotted)** line represents the median trend
+    and lies close to the OLS line, suggesting that the mean and median
+    behavior are similar for middle-priced houses.
+
+-   The **0.75 quantile (red dashed)** line is flatter compared to the
+    lower and median quantiles, indicating that upper-middle priced
+    houses are less sensitive to changes in lstat. However, the effect
+    is not as weak as in the highest quantile, implying that
+    socioeconomic factors still influence prices, but to a lesser extent
+    than for cheaper homes.
+
+-   The **0.9 quantile (purple dash-dot)** line is flatter, showing that
+    higher-priced houses are less affected by changes in lstat.
+
+Thus, the effect of lstat is heterogeneous across the distribution of
+house prices. While OLS provides only an average effect, quantile
+regression highlights how the relationship differs for cheap, median,
+and expensive houses. Since **each quantile describes a different
+segment of the conditional distribution**, the quantile regression
+framework provides complementary insights into how the effect of
+predictors varies across low, middle, and high-priced houses.
+
+This demonstrates that **quantile regression** gives a more
+comprehensive understanding of the data and is more informative in the
+**presence of heteroscedasticity and outliers**.
+
+# Standard Errors via Bootstrapping
+
+To obtain valid inference in the presence of heteroscedasticity, we use
+the bootstrap method (specifically the "xy-bootstrap") to estimate the
+standard errors of our quantile coefficients.
+
+```{r}
+#| label: bootstrap-inference
+#| message: false
+
+# Setting a seed for reproducibility
+set.seed(2001) 
+
+# Fitting the model with bootstrap standard errors
+fit_boot <- summary(rq(medv ~ lstat + rm, data = Boston, tau = c(0.1, 0.25, 0.5, 0.75, 0.9)), 
+                    se = "boot", R = 1000)
+
+fit_boot
+```
+
+# Interpretation of Results
+
+The comparative analysis reveals that predictors do not affect house
+prices uniformly across the distribution:
+
+### Varying Impact of lstat
+
+The negative effect of neighborhood disadvantage (lstat) is strongest
+for cheaper homes and gradually weakens for more expensive houses. The
+coefficient is large in magnitude for the **lower quantiles (**$\tau$ =
+0.1 and 0.25), indicating that house prices in poorer neighborhoods
+decline rapidly as lstat increases. The effect becomes smaller at the
+**median (**$\tau$ = 0.5) and substantially flatter for upper-middle and
+high-priced homes ($\tau$ = 0.75 and 0.9), suggesting that expensive
+houses are less sensitive to socioeconomic conditions.
+
+### Varying Impact of rm
+
+The positive effect of the number of rooms (rm) shows the opposite
+pattern. While additional rooms moderately increase prices in
+lower-priced houses, the impact grows much stronger at higher quantiles.
+This indicates that extra rooms contribute substantially more value to
+luxury homes than to affordable homes.
+
+### Distributional Insights
+
+The non-parallel regression lines and widening gaps between quantiles
+highlight clear heterogeneity and heteroscedasticity in the data. Hence,
+the influence of predictors changes across the price distribution rather
+than remaining constant.
+
+Overall, quantile regression provides a more comprehensive understanding
+of housing prices than OLS by revealing how effects differ for low,
+middle, and high-priced properties.
+
+# Conclusion
+
+This study compared classical linear regression and quantile regression
+using the Boston Housing dataset. While OLS provides only an average
+trend, quantile regression reveals differences across various parts of
+the distribution. Also, while OLS gives a single average, quantile
+regression shows that neighborhood status matters most for low-tier
+housing, while house size drives the value of high-tier housing.
+
+Hence, **quantile regression** is more **robust** and **informative** in
+the presence of outliers and heteroscedasticity.
+
+# Question 2
+
+#### Download a real data, which is meaningful to fit non-parametric regression models. Draw the regression quantile curves for various choices of quantile indexes and interpret the results that you obtain.
+
+## Overview 
+
+Regression analysis is commonly used to study the relationship between a
+response variable and one or more explanatory variables. In classical
+parametric regression models, such as linear regression, a specific
+functional form is assumed in advance. For example, the relationship
+between the response and predictor may be assumed to be linear or
+polynomial.
+
+However, in many real-world datasets, the true relationship between
+variables is unknown and may not follow a simple linear structure.
+Imposing a fixed functional form can lead to model misspecification,
+biased estimates, and misleading conclusions.
+
+Non-parametric regression provides a flexible alternative that does not
+assume a predetermined functional form for the relationship between the
+response and predictor variables. Instead, it allows the data itself to
+determine the shape of the regression function.
+
+## Theoretical Background: Non-Parametric Regression
+
+In classical parametric regression models, the relationship between the
+response variable $Y$ and predictor $X$ is assumed to follow a specific
+functional form. For example, in simple linear regression:
+
+$$
+Y = \beta_0 + \beta_1 X + \varepsilon
+$$
+
+where $\beta_0$ and $\beta_1$ are unknown parameters and $\varepsilon$
+is a random error term.
+
+However, when the true functional relationship between $Y$ and $X$ is
+unknown or nonlinear, imposing a fixed parametric structure may lead to
+model misspecification. To overcome this limitation, non-parametric
+regression does not assume a predefined functional form. Instead, it
+models the relationship as:
+
+$$
+Y = m(X) + \varepsilon
+$$
+
+where:
+
+-   $m(X)$ is an unknown smooth function,
+-   $\varepsilon$ is a random error term such that
+    $E(\varepsilon \mid X) = 0$.
+
+The primary objective is to estimate the regression function:
+
+$$
+m(x) = E(Y \mid X = x)
+$$
+
+without specifying its exact form.
+
+### Kernel Regression Estimator
+
+One of the most widely used non-parametric regression methods is the
+**Nadaraya–Watson kernel estimator**, defined as:
+
+$$
+\hat{m}(x) =
+\frac{\sum_{i=1}^{n} K_h(x - X_i) Y_i}
+{\sum_{i=1}^{n} K_h(x - X_i)}
+$$
+
+where:
+
+-   $K_h(x - X_i) = \frac{1}{h} K\left(\frac{x - X_i}{h}\right)$ is the
+    kernel function,
+-   $K(\cdot)$ is a symmetric probability density function (e.g.,
+    Gaussian kernel),
+-   $h > 0$ is the bandwidth parameter.
+
+The kernel function assigns higher weights to observations close to $x$
+and lower weights to those farther away. Thus, the estimator computes a
+locally weighted average of nearby observations.
+
+### Bandwidth Selection
+
+The bandwidth $h$ controls the smoothness of the estimated function:
+
+-   Small $h$ → less smoothing (low bias, high variance)
+-   Large $h$ → more smoothing (high bias, low variance)
+
+Selecting an appropriate bandwidth is crucial because it determines the
+bias–variance trade-off.
+
+------------------------------------------------------------------------
+
+### Local Polynomial Regression
+
+An extension of kernel regression is **local polynomial regression**,
+where a polynomial (usually linear) is fitted locally around each point
+$x$. This approach reduces boundary bias and improves estimation
+accuracy compared to simple kernel smoothing.
+
+## Data Description
+
+We use a time–acceleration dataset consisting of measurements of
+acceleration recorded at different time points.
+
+### Variables used
+
+-   **times**: time index (predictor)
+-   **accel**: acceleration (response)
+
+The response variable **accel** represents the measured acceleration
+values at each recorded time point.
+
+The predictor **times** denotes the sequential time at which
+acceleration was observed. It serves as the independent variable used to
+study how acceleration evolves over time.
+
+The scatter plot of acceleration against time indicates a nonlinear
+pattern, with sharp decreases followed by gradual recovery phases. The
+variability of acceleration also appears to change across different time
+intervals, suggesting possible heteroscedasticity. These characteristics
+make the dataset suitable for flexible modeling approaches such as
+non-parametric regression or quantile regression.
+
+## Implementation
+
+##### Load libraries and data
+
+```{r}
+#| eval: true
+#| echo: true
+#| message: false
+#| warning: false
+library(MASS)
+library(quantreg)
+library(ggplot2)
+library(dplyr)
+data("mcycle")
+head(mcycle)
+```
+
+#### Scatter plot
+
+```{r}
+# Scatter plot
+ggplot(mcycle, aes(x = times, y = accel)) +
+  geom_point() +
+  labs(
+    title = "Scatter Plot of Acceleration vs Time",
+    x = "Time",
+    y = "Acceleration"
+  ) +
+  theme_minimal()
+
+```
+
+## Observation of the Scatter Plot
+
+The scatter plot of acceleration versus time reveals a clear nonlinear
+pattern. In the initial time period, acceleration values remain close to
+zero with relatively low variability. Around time 15–25, there is a
+sharp decline in acceleration, reaching large negative values,
+indicating a sudden deceleration phase.
+
+After this drop, acceleration gradually increases and reaches positive
+values around time 30–40, suggesting a recovery or acceleration phase.
+Beyond time 40, the values appear to stabilize with moderate
+variability.
+
+The spread of acceleration values changes across time, indicating
+possible heteroscedasticity. Since the relationship between time and
+acceleration is not linear and shows structural changes, a simple linear
+regression model would not adequately capture the underlying pattern.
+Flexible modeling approaches such as non-parametric regression or
+smoothing techniques would be more appropriate.
+
+### Choice of Dataset
+
+The time–acceleration dataset was chosen because it exhibits a clear
+nonlinear relationship and varying variability across time. The scatter
+plot shows sharp drops and subsequent recovery in acceleration values,
+indicating structural changes and potential heteroscedasticity. These
+characteristics violate the assumptions of classical linear regression,
+making flexible modeling approaches such as non-parametric regression or
+quantile regression more appropriate. The dataset is therefore well
+suited for studying conditional distribution patterns beyond the mean
+and for demonstrating the advantages of robust regression techniques.
+
+## Non-Parametric Regression
+
+### Kernel Regression Estimation
+
+```{r}
+#| eval: true
+#| echo: true
+#| message: false
+#| warning: false
+library(np)
+
+fit_kernel <- npreg(accel ~ times, data = mcycle)
+summary(fit_kernel)
+plot(fit_kernel)
+points(mcycle$times, mcycle$accel, col = "black")
+```
+
+## Interpretation of Kernel Regression Output
+
+The kernel regression model was fitted using 133 training observations
+with **time** as the explanatory variable.
+
+The selected bandwidth is **0.9138**, which controls the degree of
+smoothness in the regression curve. A moderate bandwidth ensures that
+the fitted curve is smooth while still capturing the nonlinear structure
+present in the data.
+
+The estimator used is a **local-constant kernel regression**
+(Nadaraya–Watson estimator). At each time point, the predicted
+acceleration is computed as a weighted average of nearby observations,
+where closer time values receive higher weights. A **second-order
+Gaussian kernel** is used to assign these weights, ensuring a smooth and
+continuous fitted curve.
+
+The bandwidth type is fixed, meaning the same level of smoothing is
+applied across all time points.
+
+The residual standard error is **21.08**, indicating the average
+deviation between observed and predicted acceleration values.
+
+The model achieves an **R-squared value of 0.8117**, meaning that
+approximately 81.17% of the variability in acceleration is explained by
+time using the nonparametric kernel regression model. This suggests a
+strong nonlinear relationship between time and acceleration.
+
+Overall, the kernel regression model effectively captures the nonlinear
+pattern in the data without imposing any parametric assumptions, making
+it appropriate for modeling this dataset.
+
+### Quantile Regression (taus = 0.1, 0.25, 0.5, 0.75 0.9)
+
+```{r}
+#| eval: true
+#| echo: true
+#| message: false
+#| warning: false
+#| # Define the quantiles to plot
+taus <- c(0.10, 0.25, 0.50, 0.75, 0.90)
+
+# This fits a smoothing spline for each quantile
+rq_0.1  <- rqss(accel ~ qss(times, lambda=5), data = mcycle, tau = 0.1)
+rq_0.25 <- rqss(accel ~ qss(times, lambda=5), data = mcycle, tau = 0.25)
+rq_0.5  <- rqss(accel ~ qss(times, lambda=5), data = mcycle, tau = 0.5)
+rq_0.75  <- rqss(accel ~ qss(times, lambda=5), data = mcycle, tau = 0.75)
+rq_0.9  <- rqss(accel ~ qss(times, lambda=5), data = mcycle, tau = 0.9)
+
+summary(rq_0.1)
+summary(rq_0.25)
+summary(rq_0.5)
+summary(rq_0.75)
+summary(rq_0.9)
+
+```
+
+### Quantile regression Interpretation
+
+The summary statistics for the non-parametric quantile regression at the
+10th percentile ($\tau = 0.1$) reveal the following:
+
+-   **Significance of the Smooth Term:** The term
+    `qss(times, lambda = 5)` is highly statistically significant
+    ($F = 13850$, $p < 2e-16$). This confirms that "Time" is a critical
+    predictor of the lower bound of acceleration.
+-   **Non-Linearity (EDF):** The Effective Degrees of Freedom (EDF) for
+    the smooth term is **8**. Since this is significantly greater than 1
+    (which would indicate a straight line), it confirms that the
+    relationship between time and acceleration is highly non-linear and
+    complex.
+-   **Goodness of Fit:** The **Quantile Fidelity** is reported as
+    480.534. This value represents the minimized objective function for
+    the 10th percentile; a lower value generally indicates a better fit
+    to the specific quantile data points compared to a null model.
+-   **Intercept:** The intercept estimate is -2.003, though it is not
+    statistically significant ($p = 0.767$). In the context of smoothing
+    splines, the shape of the curve (captured by the smooth term) is
+    more important for interpretation than the intercept itself.
+
+The summary statistics for the non-parametric quantile regression at the
+25th percentile ($\tau = 0.25$) show the following:
+
+-   **Significance of the Smooth Term:** The smoothing term
+    `qss(times, lambda = 5)` is highly statistically significant
+    ($F = 10999$, $p < 2e-16$). This indicates a very strong non-linear
+    relationship between time and the 25th percentile of acceleration.
+-   **High Complexity (EDF):** The Effective Degrees of Freedom (EDF)
+    for the smooth term is **12**. This is higher than the EDF observed
+    for the 10th percentile (which was 8), suggesting that the shape of
+    the distribution at the 25th percentile is even more complex and
+    "wavier" than at the lower extreme.
+-   **Goodness of Fit:** The **Quantile Fidelity** is 787.543. This
+    value represents the minimized loss function for this specific
+    quantile.
+-   **Intercept:** The intercept estimate is -2.700 with a p-value of
+    0.699, indicating it is not statistically distinguishable from zero.
+    As with the previous model, the meaningful information is contained
+    within the shape of the smooth curve rather than the intercept.
+
+The summary statistics for the median regression ($\tau = 0.5$) are as
+follows:
+
+-   **Significance of the Smooth Term:** The term
+    `qss(times, lambda = 5)` shows a very strong statistical
+    significance ($F = 7921$, $p < 2e-16$). This confirms that the
+    median acceleration is strongly dependent on time in a non-linear
+    fashion.
+-   **Complexity (EDF):** The Effective Degrees of Freedom (EDF) is
+    **12**. This high value (similar to the 25th percentile) reflects
+    the complex "dip and rebound" shape characteristic of the crash
+    impact at the median level.
+-   **Goodness of Fit:** The **Quantile Fidelity** is 969.234.
+-   **Intercept:** The intercept estimate (-2.70) is not statistically
+    significant ($p = 0.684$), reinforcing that the model's predictive
+    power comes almost entirely from the smooth time component.
+
+------------------------------------------------------------------------
+
+The summary statistics for the 75th percentile ($\tau = 0.75$) indicate:
+
+-   **Significance of the Smooth Term:** The relationship remains highly
+    significant ($F = 14241$, $p < 2e-16$).
+-   **Complexity (EDF):** The EDF drops to **8** for this quantile. This
+    suggests that the shape of the distribution's upper quartile is
+    slightly smoother (less "wiggly") than the median or 25th percentile
+    curves.
+-   **Goodness of Fit:** The **Quantile Fidelity** is 802.741.
+-   **Intercept:** The intercept is essentially zero
+    ($-1.557 \times 10^{-10}$) with a p-value of 1, indicating it plays
+    no role in the model structure for this quantile.
+
+------------------------------------------------------------------------
+
+The summary statistics for the 90th percentile ($\tau = 0.9$) show:
+
+-   **Significance of the Smooth Term:** The smooth term is again highly
+    significant ($F = 23584$, $p < 2e-16$).
+-   **Complexity (EDF):** The EDF is **9**, indicating a moderately
+    complex curve similar to the 10th percentile.
+-   **Goodness of Fit:** The **Quantile Fidelity** is 407.125. The lower
+    fidelity value here compared to the median (969.234) is expected, as
+    extreme quantiles often have different loss scales, but it also
+    reflects how the model tightens around the upper boundary of the
+    data.
+-   **Intercept:** Like the 75th percentile, the intercept is
+    effectively zero ($6.283 \times 10^{-11}$) and statistically
+    insignificant.
+
+### Plotting the regression quantile lines
+
+```{r}
+#| eval: true
+#| echo: true
+#| message: false
+#| warning: false
+
+
+# 3. Fit and plot the smoothing splines for each quantile
+# We use a loop to keep the code clean
+
+# Create prediction grid
+plot_df <- data.frame(times = seq(min(mcycle$times),
+                                  max(mcycle$times),
+                                  length.out = 200))
+
+
+# Add predictions
+
+plot_df$Tau_0.1 <- predict(rq_0.1,  plot_df)
+plot_df$Tau_0.25<- predict(rq_0.25, plot_df)
+plot_df$Tau_0.5 <- predict(rq_0.5,  plot_df)
+plot_df$Tau_0.75<- predict(rq_0.75, plot_df)
+plot_df$Tau_0.9 <- predict(rq_0.9,  plot_df)
+
+# Plot
+ggplot(mcycle, aes(times, accel)) +
+  geom_point(alpha = 0.4) +
+  
+  geom_line(data = plot_df, aes(times, Tau_0.1, color = "Q 0.1"), linetype = "longdash") +
+  geom_line(data = plot_df, aes(times, Tau_0.25, color = "Q 0.25"), linetype = "longdash") +
+  geom_line(data = plot_df, aes(times, Tau_0.5, color = "Q 0.5"), linetype = "longdash") +
+  geom_line(data = plot_df, aes(times, Tau_0.75, color = "Q 0.75"), linetype = "longdash") +
+  geom_line(data = plot_df, aes(times, Tau_0.9, color = "Q 0.9"), linetype = "longdash") +
+  
+  scale_color_manual(values = c(
+    "Q 0.1" = "blue",
+    "Q 0.25" = "orange",
+    "Q 0.5" = "darkgreen",
+    "Q 0.75" = "brown",
+    "Q 0.9" = "purple"
+  )) +
+  
+  labs(title = " Quantile Regression Lines",
+       x = "Time",
+       y = "Acceleration",
+       color = "Models") +
+  
+  theme_minimal()
+
+
+
+
+
+
+```
+
+### Interpretation of Regression Quantile Curves
+
+The plot illustrates the dynamics of head acceleration over time during
+a motorcycle crash simulation. Using non-parametric quantile regression,
+we fitted five distinct quantile curves
+($\tau \in \{0.1, 0.25, 0.5, 0.75, 0.9\}$) to capture the distribution
+of the data.
+
+**1. Phases of Motion (Non-Linearity):** The regression curves clearly
+delineate three distinct phases of the crash event, confirming the
+non-linear nature of the data: \* **Pre-Impact (0–15 ms):** All quantile
+curves are flat and clustered near zero, indicating a period of
+inactivity where the head acceleration is stable. \*
+**Impact/Deceleration (15–25 ms):** There is a rapid, steep decline in
+acceleration, reaching a minimum around 20 ms. The median curve
+($Q_{0.5}$, green dashed line) drops below -100g, reflecting the severe
+deceleration forces upon impact. \* **Rebound (25–45 ms):** The
+acceleration sharply reverses direction, shooting up to positive values.
+This "whiplash" effect is captured by the steep positive slope in all
+quantile curves during this interval.
+
+**2. Heteroscedasticity (Changing Variance):** The spread of the
+quantile curves varies significantly across the timeline, indicating
+heteroscedasticity: \* **Tight Clustering:** At the beginning ($t < 15$)
+and the very end ($t > 50$), the curves for $Q_{0.1}$ (blue) and
+$Q_{0.9}$ (purple) are close together, suggesting low variability in the
+simulation results during stable periods. \* **High Dispersion:** During
+the rebound phase (\~30–40 ms), the gap between the 10th and 90th
+percentiles widens considerably. This suggests that the "rebound" effect
+is highly variable—some simulations result in moderate recovery, while
+others (captured by the upper purple curve) show extreme positive
+acceleration.
+
+**3. Asymmetry:** The distribution is not symmetric around the median.
+Notably, during the peak rebound (\~30 ms), the distance from the median
+($Q_{0.5}$) to the 90th percentile ($Q_{0.9}$) appears larger than the
+distance to the 10th percentile ($Q_{0.1}$). This indicates a
+right-skewed distribution where extreme high-acceleration outliers are
+more likely than extreme low ones during the recovery phase.
+
+```{r}
+#| eval: true
+#| echo: true
+#| message: false
+#| warning: false
+
+
+
+# ---------------------------------------------------------
+# 1. SETUP
+# ---------------------------------------------------------
+tau_target <- 0.5  # We will bootstrap the Median (change to 0.1, 0.9 etc. as needed)
+n_boot <- 100      # Number of bootstrap iterations (usually 100-500)
+lambda_val <- 5    # Same lambda used in your previous models
+
+# Create a sequence of time points to predict on (for smooth plotting)
+time_grid <- seq(min(mcycle$times), max(mcycle$times), length.out = 200)
+
+# Matrix to store the bootstrap predictions
+# Rows = number of bootstraps, Cols = number of points in time_grid
+boot_preds <- matrix(NA, nrow = n_boot, ncol = length(time_grid))
+
+set.seed(123) # For reproducibility
+
+# ---------------------------------------------------------
+# 2. BOOTSTRAP LOOP
+# ---------------------------------------------------------
+cat("Running bootstrap... \n")
+
+for(i in 1:n_boot) {
+  # A. Resample data with replacement
+  # This creates a "fake" dataset of the same size
+  ind <- sample(1:nrow(mcycle), nrow(mcycle), replace = TRUE)
+  data_boot <- mcycle[ind, ]
+  
+  # B. Fit the model on this resampled data
+  # We use try() to skip any iterations that might fail (rare but possible)
+  try({
+    fit_boot <- rqss(accel ~ qss(times, lambda = lambda_val), 
+                     tau = tau_target, data = data_boot)
+    
+    # C. Predict on our smooth time_grid
+    # Note: predict() for rqss requires a specific format
+    pred_boot <- predict(fit_boot, newdata = data.frame(times = time_grid))
+    
+    # Store the result
+    boot_preds[i, ] <- pred_boot
+  }, silent = TRUE)
+}
+
+# ---------------------------------------------------------
+# 3. CALCULATE SE AND CONFIDENCE INTERVALS
+# ---------------------------------------------------------
+# Calculate the Standard Error (SD of the bootstraps) at each time point
+boot_se <- apply(boot_preds, 2, sd, na.rm = TRUE)
+
+# Calculate 95% Confidence Intervals (2.5th and 97.5th percentiles)
+ci_lower <- apply(boot_preds, 2, quantile, probs = 0.025, na.rm = TRUE)
+ci_upper <- apply(boot_preds, 2, quantile, probs = 0.975, na.rm = TRUE)
+
+# ---------------------------------------------------------
+# 4. PLOT THE RESULTS
+# ---------------------------------------------------------
+# Base plot with original data
+plot(mcycle$times, mcycle$accel, 
+     main = paste("Bootstrap SE & 95% CI for Tau =", tau_target),
+     xlab = "Time (ms)", ylab = "Acceleration (g)",
+     col = "pink3", pch = 1)
+
+# Add the Shaded Confidence Interval
+polygon(c(time_grid, rev(time_grid)), 
+        c(ci_upper, rev(ci_lower)), 
+        col = rgb(0, 0, 1, 0.2), border = NA) # Semi-transparent blue
+
+# Add the Main Fitted Curve (Fit on original data)
+fit_orig <- rqss(accel ~ qss(times, lambda = lambda_val), 
+                 tau = tau_target, data = mcycle)
+lines(time_grid, predict(fit_orig, newdata = data.frame(times = time_grid)), 
+      col = "blue", lwd = 2)
+
+# Add Legend
+legend("bottomright", 
+       legend = c("Fitted Curve", "95% Bootstrap CI"),
+       col = c("blue", rgb(0, 0, 1, 0.2)), 
+       lwd = c(2, 10), bty = "n")
+
+# Output the average SE as a summary statistic
+cat("Average Standard Error over the time range:", mean(boot_se, na.rm=TRUE), "\n")
+```
+
+### **Interpretation of Bootstrap Confidence Intervals (**$\tau = 0.5$)
+
+To assess the reliability of our median regression model, we performed a
+bootstrap analysis with 100 iterations. The plot displays the fitted
+median curve (solid blue line) surrounded by a **95% Confidence Interval
+(CI)** (shaded blue region).
+
+**1. Varying Uncertainty (Non-Constant Variance):**
+
+The width of the shaded confidence band changes significantly across the
+time axis, visualizing how our certainty about the median acceleration
+fluctuates:
+
+-   **High Certainty (0–15 ms):** The confidence band is extremely
+    narrow. This indicates we are highly confident that the median
+    acceleration is essentially zero before the impact occurs.
+
+-   **Lower Certainty (Impact & Rebound):** During the crash phase
+    (approx. 15–35 ms), the shaded region widens considerably. This
+    suggests that the exact magnitude of the peak deceleration (the
+    "dip") and the subsequent rebound is harder to estimate precisely.
+    Small changes in the data can lead to noticeable shifts in the curve
+    during this volatile period.
+
+**2. Average Standard Error:**
+
+The calculated **Average Standard Error (SE) is 6.66 g**.
+
+-   This single number summarizes the "average uncertainty" across the
+    entire curve.
+
+-   However, the plot reveals that the local SE is likely much lower
+    than 6.66 during the stable pre-impact phase and much higher than
+    6.66 during the peak impact, reinforcing the presence of
+    heteroscedasticity (changing variance) in the crash data.
+
+**Conclusion**
+
+In this analysis, we applied non-parametric quantile regression to the
+motorcycle crash simulation data (`mcycle`) to model head acceleration
+over time.
+
+1.  **Necessity of Non-Parametric Methods:**
+
+    Standard linear regression proved insufficient for this dataset. The
+    acceleration profile exhibits a complex, non-linear "wave"
+    pattern—stable pre-impact, sharp deceleration during impact, and a
+    rapid rebound—which required the flexibility of smoothing splines
+    (`rqss`) and B-splines to model accurately.
+
+2.  **Changing Distribution Shapes:**
+
+    By estimating multiple quantiles
+    ($\tau = 0.1, 0.25, 0.5, 0.75, 0.9$), we revealed that the
+    distribution of acceleration is not constant. The spread (variance)
+    changes dramatically over time (heteroscedasticity), with low
+    variability before impact and high variability during the crash and
+    rebound phases.
+
+3.  **Reliability of Estimates:**
+
+    Bootstrap analysis ($\tau = 0.5$) provided a measure of uncertainty
+    for our model. The confidence intervals confirmed that while our
+    estimates are highly precise during stable periods (SE \< 1g), the
+    uncertainty increases significantly (SE \> 10g locally) during the
+    volatile impact window.
+
+The non-parametric quantile regression model successfully captures the
+dynamic, asymmetric, and heteroscedastic nature of the crash data,
+providing a robust statistical description of head acceleration that a
+simple mean regression would miss.
+
+# Question3.
+
+## Task : Generate data from symmetric and asymmetric bivariate distributions and draw data depth and multivariate quantile contours. Interpret the results that you obtain.
+
+## Answer:
+
+## 1. Motivation
+
+In the univariate case, quantiles provide a natural center–outward
+ordering of observations on the real line. However, in multivariate
+spaces $\mathbb{R}^d$, there is no natural total ordering.**Data depth**
+provides a principled way to measure the centrality of a multivariate
+point with respect to a probability distribution or a data cloud.
+
+Using data depth, classical univariate concepts such as medians,
+quantiles, ranks, and central regions can be generalized to the
+multivariate setting.
+
+## 1.1 Symmetric Bivariate Distribution
+
+A bivariate distribution is said to be symmetric if its density is
+symmetric about its center (mean vector).
+
+A classical example is the bivariate normal distribution:
+
+$$
+X \sim N_2(\mu, \Sigma)
+$$
+
+with density
+
+$$
+f(x) = \frac{1}{(2\pi)|\Sigma|^{1/2}}
+\exp\left( -\frac{1}{2}(x-\mu)' \Sigma^{-1} (x-\mu) \right)
+$$
+
+Properties:
+
+-   The distribution is elliptically symmetric.
+-   Contours of equal density are ellipses.
+-   The mean, median, and center of symmetry coincide.
+
+## 1.2 Asymmetric Bivariate Distribution
+
+A distribution is asymmetric (skewed) when it does not exhibit symmetry
+about its center.
+
+In the asymmetric case:
+
+-   The data cloud is skewed in one direction.
+-   The mean is no longer the geometric center of symmetry.
+-   Density contours are not perfectly elliptical.
+-   Tail behavior differs across directions.
+
+Such distributions violate the assumption of elliptical symmetry.
+
+## 2. Data Depth Function
+
+Let $X \in \mathbb{R}^d$ be a random vector with distribution function
+$F$.
+
+A **data depth function** is a mapping
+
+$$
+D(\cdot; F): \mathbb{R}^d \longrightarrow [0,1],
+$$
+
+where $D(x;F)$ measures the centrality of the point $x$ with respect to
+the distribution $F$.
+
+Points near the center of the distribution have higher depth values,
+while points farther away have smaller depth values.
+
+## 3. Desirable Properties of a Depth Function
+
+A statistical depth function is typically required to satisfy the
+following properties:
+
+1.  **Affine invariance**\
+    For any non-singular matrix $A$ and vector $b$, $$
+    D(Ax + b; F_{AX+b}) = D(x; F).
+    $$
+
+2.  **Maximality at the center**\
+    The depth function attains its maximum value at the center of
+    symmetry of the distribution.
+
+3.  **Monotonicity relative to the center**\
+    As a point moves away from the center along any ray, its depth
+    decreases monotonically.
+
+4.  **Vanishing at infinity**\
+    $$
+    D(x;F) \to 0 \quad \text{as} \quad \|x\| \to \infty.
+    $$
+
+## 4. Depth Regions and Multivariate Quantiles
+
+For a given probability level $p \in (0,1)$, define the depth threshold
+$t_p$ such that
+
+$$
+\mathbb{P}\{ D(X;F) \ge t_p \} = p.
+$$
+
+The corresponding **multivariate depth (quantile) region** is defined as
+
+$$
+C_p = \{ x \in \mathbb{R}^d : D(x;F) \ge t_p \}.
+$$
+
+These regions generalize univariate quantile intervals and represent the
+most central $100p\%$ portion of the distribution.
+
+## 5. Estimation of Depth Regions from Data
+
+Given a random sample $X_1, X_2, \ldots, X_n$ from $F$, the population
+depth is replaced by its empirical counterpart.
+
+The estimated depth region is given by
+
+$$
+\widehat{C}_p = \{ x \in \mathbb{R}^d : D(x; \widehat{F}_n) \ge \widehat{t}_p \},
+$$
+
+where $\widehat{F}_n$ denotes the empirical distribution function.
+
+In practice, depth regions are often approximated by the convex hull of
+sample points with depth exceeding a specified threshold.
+
+### 6. Elliptically Symmetric Distributions
+
+A random vector $X \in \mathbb{R}^d$ is said to follow an **elliptically
+symmetric distribution** if it admits the stochastic representation
+
+$$
+X = \mu + RAU,
+$$
+
+where $\mu$ is a location vector, $A$ is a non-singular matrix,
+$R \ge 0$ is a scalar random variable, and $U$ is uniformly distributed
+on the unit sphere.
+
+For elliptically symmetric distributions, many depth functions reduce to
+a function of the **Mahalanobis distance**:
+
+$$
+D(x;F) = f\!\left( (x-\mu)^\top \Sigma^{-1} (x-\mu) \right),
+$$
+
+where $\Sigma$ is the scatter matrix.
+
+Consequently, depth contours are **elliptical and concentric** around
+$\mu$.
+
+## 7. Symmetric vs Asymmetric Distributions
+
+-   For **symmetric distributions**, depth contours are smooth,
+    concentric, and ellipsoidal.
+-   For **asymmetric distributions**, depth contours become distorted
+    and skewed, reflecting the lack of symmetry.
+-   The deepest point may no longer coincide with the mean.
+
+Thus, depth contours provide a powerful graphical tool for detecting
+skewness and asymmetry in multivariate data.
+
+------------------------------------------------------------------------
+
+```{r setup}
+library(MASS)    # for mvrnorm()
+library(ddalpha)   # for depth functions
+```
+
+```{r}
+set.seed(123)
+n <- 500
+
+# ----------------------------
+# Symmetric Data
+# ----------------------------
+mu <- c(0,0)
+Sigma <- matrix(c(1,0.5,
+                  0.5,1),2)
+
+X_sym <- mvrnorm(n, mu, Sigma)
+
+plot(X_sym,
+     main="Symmetric Bivariate Data",
+     xlab="X1", ylab="X2",
+     pch=16,
+     col=rgb(0,0,1,0.4))
+```
+
+```{r}
+depth.contours(X_sym,
+               prob = c(0.5,0.75,0.9),
+               depth = "halfspace",
+               col = c("darkgreen","orange","red"),
+               lwd = 2)
+legend("bottomright",
+       legend = c("50%","75%","90%"),
+       col = c("darkgreen","orange","red"),
+       lwd = 2,
+       bty = "n")
+
+```
+
+## Asymmetric Biveriate Distribution
+
+```{r}
+# Asymmetric Data
+# ----------------------------
+X1 <- rnorm(n)
+X2 <- 0.5*X1^2 + rnorm(n)
+X_asym <- cbind(X1,X2)
+
+plot(X_asym,
+     main="Asymmetric Bivariate Data",
+     xlab="X1", ylab="X2",
+     pch=16,
+     col=rgb(0.7,0,0,0.4))
+```
+
+```{r}
+depth.contours(X_asym,
+               depth = "halfspace",
+               prob = c(0.5,0.75,0.9),
+               col = c("darkgreen","orange","red"),
+               lwd = 2)
+
+legend("bottomright",
+       legend = c("50%","75%","90%"),
+       col = c("darkgreen","orange","red"),
+       lwd = 2,
+       bty = "n")
+
+```
+
+## 8. Interpretation
+
+### Symmetric Bivariate Distribution
+
+For the symmetric bivariate normal data, the halfspace depth contours
+are smooth, closed, and approximately elliptical. The contours are
+concentric and centered around a common central point, indicating a
+well-defined center of symmetry. As the probability level increases from
+50% to 90%, the depth regions expand outward in a balanced and uniform
+manner across all directions.
+
+This behavior is consistent with the theoretical properties of
+elliptically symmetric distributions. In such cases, depth decreases
+monotonically as one moves away from the center, and the geometry of the
+contours reflects the underlying symmetry of the distribution. The
+regular shape and uniform expansion of the contours confirm the absence
+of skewness and demonstrate that halfspace depth accurately captures the
+symmetric structure of the data.
+
+## Asymmetric Bivariate Distribution
+
+For the asymmetric bivariate data, the halfspace depth contours are
+visibly distorted and non-elliptical. Unlike the symmetric case, the
+contours are skewed and stretched in specific directions, particularly
+along the direction of nonlinear variation in the second variable. The
+central depth region is no longer geometrically symmetric, and the
+contours expand unevenly as the probability level increases.
+
+This irregular expansion reflects the presence of asymmetry and
+nonlinear dependence in the joint distribution. The depth regions adapt
+to the actual geometry of the data cloud rather than imposing an
+elliptical structure. Consequently, the contours provide a clear
+visualization of multivariate skewness and structural deviation from
+symmetry.
+
+## Overall Conclusion
+
+The comparison highlights the effectiveness of halfspace depth in
+revealing the geometric structure of multivariate data. For symmetric
+distributions, the depth contours are regular and concentric, reflecting
+elliptical symmetry. In contrast, for asymmetric distributions, the
+contours become distorted and adapt to the skewed structure of the data.
+This demonstrates that halfspace depth is a robust and nonparametric
+tool capable of capturing both symmetry and departures from symmetry in
+multivariate distributions.

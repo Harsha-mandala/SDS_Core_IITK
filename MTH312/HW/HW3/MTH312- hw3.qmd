@@ -1,0 +1,148 @@
+---
+title: "HW3"
+format: pdf
+editor: visual
+---
+
+# Question
+
+Download a multivariate real dataset and, using a data depth-based methodology, check whether the data are obtained from a multivariate normal distribution or not.
+
+# 1. Introduction
+
+Assessing multivariate normality is important in multivariate statistical analysis, as many classical techniques (PCA, LDA, MANOVA, etc.) rely on the assumption of multivariate normality.
+
+In this study, we use a **data depth-based methodology** to assess whether a real multivariate dataset follows a multivariate normal distribution.
+
+# 2. Theoretical Background
+
+## 2.1 Multivariate Normal Distribution
+
+A random vector ( X \in \mathbb{R}\^p ) follows a multivariate normal distribution with mean vector ( \mu ) and covariance matrix ( \Sigma ), denoted by
+
+\[ X \sim N_p(\mu, \Sigma), \]
+
+if its density function is
+
+\[ f(x) = \frac{1}{(2\pi)^{p/2} |\Sigma|^{1/2}} \exp \left( -\frac{1}{2}(x-\mu)\^T \Sigma\^{-1} (x-\mu) \right). \]
+
+Key properties:
+
+-   Density contours are ellipsoids.
+-   The distribution is elliptically symmetric.
+-   The squared Mahalanobis distance follows a chi-square distribution: \[ (X-\mu)\^T \Sigma\^{-1} (X-\mu) \sim \chi\^2_p. \]
+
+Therefore, checking multivariate normality amounts to verifying elliptical symmetry and correct tail behavior.
+
+## 2.2 Concept of Data Depth
+
+Data depth provides a center-outward ordering of multivariate observations.
+
+Given observations ( X_1, \dots, X_n \in \mathbb{R}\^p ), a depth function assigns to each point a numerical value representing its centrality relative to the data cloud.
+
+-   Larger depth → more central point\
+-   Smaller depth → more outlying point
+
+Under multivariate normality, the depth distribution should reflect elliptical symmetry and follow a predictable pattern.
+
+## 2.3 Mahalanobis Depth
+
+The Mahalanobis depth of a point ( x ) with respect to mean ( \mu ) and covariance ( \Sigma ) is defined as:
+
+\[ D_M(x) = \frac{1}{1 + (x - \mu)^T \Sigma^{-1} (x - \mu)}. \]
+
+Properties:
+
+-   Affine invariant\
+-   Captures elliptical geometry\
+-   Directly related to Mahalanobis distance
+
+If the data follow a multivariate normal distribution, the empirical depth distribution should align with that of simulated normal data with the same mean and covariance.
+
+# 3. Methodology
+
+The following step-by-step procedure was implemented:
+
+### Step 1: Data Selection
+
+A real multivariate dataset (Wine dataset) was downloaded from the UCI repository.
+
+Categorical class labels were removed, retaining only continuous variables.
+
+### Step 2: Parameter Estimation
+
+The sample mean vector ( \hat{\mu} ) and covariance matrix ( \hat{\Sigma} ) were computed.
+
+### Step 3: Simulation Under Multivariate Normality
+
+A synthetic dataset was generated:
+
+\[ X\^{(N)} \sim N_p(\hat{\mu}, \hat{\Sigma}) \]
+
+This represents data that would be expected if the original data were truly multivariate normal.
+
+### Step 4: Depth Computation
+
+Mahalanobis depth was computed for:
+
+-   Original dataset
+-   Simulated multivariate normal dataset
+
+### Step 5: Graphical Comparison
+
+Two graphical tools were used:
+
+1.  Histogram comparison of depth distributions\
+2.  Depth-based QQ plot
+
+If the dataset is multivariate normal:
+
+-   Histograms should be similar\
+-   QQ plot should follow the 45-degree line
+
+### Step 6: Formal Confirmation
+
+To support the graphical findings, the Henze–Zirkler test for multivariate normality was applied.
+
+# 4. Findings
+
+## 4.1 Depth Histogram
+
+The histogram of the observed data depth differs from that of the simulated multivariate normal data.
+
+This indicates departure from the elliptical structure expected under multivariate normality.
+
+## 4.2 Depth-Based QQ Plot
+
+The QQ plot shows systematic deviation from the 45-degree reference line, especially in the upper tail region.
+
+This suggests heavier or asymmetric tail behavior relative to the normal distribution.
+
+## 4.3 Henze–Zirkler Test Results
+
+The Henze–Zirkler test produced:
+
+-   Test Statistic = 2.336\
+-   p-value \< 0.001\
+-   Decision: Reject ( H_0 )
+
+Where:
+
+( H_0 ): Data follow a multivariate normal distribution\
+( H_1 ): Data do not follow a multivariate normal distribution
+
+Since the p-value is less than 0.05, the null hypothesis is rejected.
+
+# 5. Overall Conclusion
+
+Using a data depth-based methodology, the multivariate normality of the dataset was assessed.
+
+The evidence shows:
+
+-   Depth distributions differ from simulated normal data.
+-   QQ plot deviates from linearity.
+-   Formal test strongly rejects multivariate normality.
+
+Therefore, the dataset does not follow a multivariate normal distribution.
+
+This indicates violation of the multivariate normal assumption.

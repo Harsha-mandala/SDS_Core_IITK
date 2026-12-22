@@ -1,0 +1,240 @@
+---
+title: "MTH312 Homework 3 Group 10"
+author:
+  - "Sunanda Maity (241080102)"
+  - "Shreya Saha (241080095)"
+  - "Gowthamy S (241080068)"
+  - "Macha Mohana Harika (230612)"
+  - "Mandala Harsha Yogananda Bharati (230628)"
+format: pdf
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+# Question 1
+
+**Task: Download a multivariate real data set and using a data depth based methodology, check whether the data are obtained from a multivariate normal distribution or not.**
+
+# Answer:
+
+# Overview
+
+Testing whether a dataset originates from a multivariate normal distribution is a fundamental problem in multivariate statistics, as many classical methods (like MANOVA and standard likelihood-based tests) rely heavily on this assumption. 
+
+Classical goodness-of-fit tests often struggle in higher dimensions due to the "curse of dimensionality." **Data Depth** provides a robust, non-parametric, and geometry-driven alternative to this problem. By mapping high-dimensional points to a one-dimensional center-outward ranking, we can visually and statistically test distributional assumptions using a graphical device known as the **DD-Plot (Depth vs. Depth Plot)**.
+
+# Theoretical Background
+
+## The Goodness-of-Fit Problem
+
+Suppose we have a multivariate dataset $X = \{x_1, \dots, x_n\}$ drawn from an unknown true probability distribution $F$. We wish to formally test the null hypothesis:
+
+$$H_0: F = F_0$$
+$$H_1: F \neq F_0$$
+
+where $F_0$ represents the target distribution. In this assignment, our target $F_0$ is the **Multivariate Normal Distribution**, which is a special case of an elliptically symmetric distribution.
+
+## The DD-Plot (Depth vs. Depth Plot)
+
+The core principle behind the DD-Plot is a fundamental theoretical result in data depth: if two distributions are identical, the depth of any point $x \in \mathbb{R}^d$ must be exactly the same under both distributions. Mathematically:
+
+$$F(x) = F_0(x) \implies D_F(x) = D_{F_0}(x) \quad \forall x \in \mathbb{R}^d$$
+
+To leverage this for hypothesis testing, we construct a scatter plot for the observed data points $x_i$:
+- **X-axis:** The theoretical depth $D_{F_0}(x_i)$, calculated under the assumption that $H_0$ is true (i.e., treating the reference normal distribution as the truth).
+- **Y-axis:** The empirical depth $D_{\hat{F}_n}(x_i)$, calculated directly from the sample data.
+
+### Interpretation Rules for the DD-Plot:
+1. **If $H_0$ is True:** The plotted points will cluster tightly around the **$y = x$ diagonal line** (the 45-degree line), indicating that the empirical data geometry matches the theoretical model.
+2. **If $H_0$ is False:** The points will deviate significantly from the diagonal, often forming a curved or scattered pattern, which provides visual evidence to reject $H_0$.
+
+# Data Description
+
+We will use the **`trees`** dataset available in base R. This dataset provides measurements of the girth, height, and volume of timber in 31 felled black cherry trees.
+- `Girth`: Tree diameter in inches.
+- `Height`: Height in feet.
+- `Volume`: Volume of timber in cubic feet.
+
+This represents a 3-dimensional dataset ($d=3$). We aim to test if the joint distribution of Girth, Height, and Volume follows a 3D Multivariate Normal distribution.
+
+# Implementation
+
+## Load Libraries and Data
+
+```{r}
+#| message: false
+#| warning: false
+library(ddalpha)
+library(MASS)
+library(ggplot2)
+
+# Load and scale data
+data(trees)
+X_emp <- scale(trees) # Standardizing ensures stable depth computation
+```
+
+## Computation of Depths
+Since the true theoretical distribution $F_0$ is continuous and extends infinitely, we estimate its depth landscape by generating a massive synthetic dataset ($N=5000$) drawn from a Multivariate Normal distribution with the identical sample mean and covariance matrix as our empirical data.We then compute the **Mahalanobis Depth** for both cases. Mahalanobis depth is specifically well-suited here because if the data is multivariate normal (elliptically symmetric), the depth contours should perfectly align with the Mahalanobis distance.
+
+```{r}
+# 1. Estimate parameters for the theoretical Normal Distribution
+set.seed(312)
+mu_hat <- colMeans(X_emp)
+sigma_hat <- cov(X_emp)
+
+# 2. Simulate F_0 (Multivariate Normal) using sample moments
+X_theo <- mvrnorm(5000, mu = mu_hat, Sigma = sigma_hat)
+
+# 3. Calculate Empirical Depth: Depth of empirical data w.r.t the empirical data itself
+depth_emp <- depth.Mahalanobis(X_emp, X_emp)
+
+# 4. Calculate Theoretical Depth: Depth of empirical data w.r.t the simulated Normal data
+depth_theo <- depth.Mahalanobis(X_emp, X_theo)
+
+# Create a dataframe for plotting
+dd_data <- data.frame(
+  Theoretical = depth_theo,
+  Empirical = depth_emp
+)
+```
+
+## Diagram: DD-Plot
+```{r}
+#| label: visual-ddplot
+#| warning: false
+
+ggplot(dd_data, aes(x = Theoretical, y = Empirical)) +
+  geom_point(color = "steelblue", size = 3, alpha = 0.8) +
+  geom_abline(intercept = 0, slope = 1, color = "red", linetype = "dashed", linewidth = 1) +
+  labs(title = "DD-Plot for Multivariate Normality (Trees Dataset)",
+       subtitle = "Using Mahalanobis Depth",
+       x = "Theoretical Depth (Assuming Multivariate Normal)",
+       y = "Empirical Data Depth",
+       caption = "Red dashed line represents perfect alignment (y = x)") +
+  theme_minimal() +
+  coord_fixed(ratio = 1, xlim = c(0, max(dd_data)), ylim = c(0, max(dd_data)))
+```
+
+# Interpretation & Conclusion
+From the generated DD-Plot:
+1. **The red dashed line** represents the ideal scenario under the null hypothesis ($F = F_0$). If the trees dataset perfectly followed a multivariate normal distribution, all blue points would fall exactly on this line.
+2. **Observation:** We observe that the data points do not perfectly hug the diagonal line. While there is a general positive correlation, the points bow slightly and exhibit vertical scatter, particularly in the middle and higher depth ranges (closer to the center of the distribution).
+3. **Distributional Insights:** The empirical depths tend to deviate from the theoretical depths, indicating that the true data cloud is not as perfectly symmetric or elliptically concentrated at the center as a true Gaussian distribution would dictate. The trees dataset is known to have some skewness (especially in the Volume variable), which disrupts the spherical/elliptical symmetry required for multivariate normality.
+4. **Conclusion:** Based on the graphical device of the DD-plot, there is sufficient visual evidence to suggest that the trees dataset deviates from strict multivariate normality. The structural geometry exhibits skewness that the normal distribution fails to capture. For a formal rigid conclusion, one could supplement this by computing the $L_2$ distance or Kolmogorov-Smirnov type distance between these two depth vectors as discussed in the lectures.
+
+# Question 2
+
+**Task: Download Iris data. Take the first 25 observations as a training data set and remaining 25 observations as a test data set. Perform Data Depth based classification techniques and compare the results. **
+
+# Answer:
+
+# Overview
+
+Supervised learning aims to assign new, unobserved data points to pre-defined categories based on a set of training data. The classical gold standard for this is the Bayes Classifier, which relies on computing the posterior probability of a point belonging to a class using multivariate probability densities.
+
+However, in practice, estimating high-dimensional true probability densities (e.g., using Kernel Density Estimators) is computationally expensive, highly sensitive to bandwidth selection, and statistically unstable for small sample sizes. Data Depth offers an elegant, non-parametric workaround by replacing the concept of "density" with "centrality."
+
+# Theoretical Background
+
+## Classical Bayes Classifier
+For a multi-class problem with classes $C_1, C_2, \dots, C_k$, the Bayes classification rule assigns a future observation $x$ to the class $C_i$ that maximizes the posterior probability:
+$$ \text{Assign to } C_i \text{ if } i = \underset{j}{\text{argmax}} \ \pi_j f_j(x) $$
+Where:
+1. $\pi_j$ is the prior probability of class $j$.
+2. $f_j(x)$ is the true multivariate density function of class $j$.
+
+## The Maximum Depth Classifier
+Since estimating $f_j(x)$ accurately is difficult, the depth-based approach proposes replacing the density function with the **Data Depth Function** $D_j(x)$. The depth function measures how deep the point $x$ lies within the data cloud of class $C_j$. The core intuition is that a point is most likely to belong to the class where it is located closest to the "center."
+The Maximum Depth Classifier rule becomes:
+$$ \alpha_D(x) = \underset{j}{\text{argmax}} \ \hat{\pi}_j D_j(x) $$
+If the classes are assumed to have equal prior probabilities ($\pi_1 = \pi_2 = \dots = \pi_k$), the rule simplifies entirely. We simply calculate the depth of the test point with respect to every class's training data, and assign the observation to the class where it achieves the maximum depth value.
+
+# Data Description
+We use the famous **Iris** dataset. It contains 150 observations of iris flowers, consisting of 4 morphological measurements (Sepal.Length, Sepal.Width, Petal.Length, Petal.Width) across 3 species (setosa, versicolor, virginica).
+
+Per the assignment instructions, we partition the dataset by taking the first 25 observations of each species as the training set and the remaining 25 observations of each species as the testing set.
+# Implementation
+
+## Splitting the Data
+
+```{r}
+data(iris)
+
+# The iris dataset is ordered by species: 
+# 1-50 Setosa, 51-100 Versicolor, 101-150 Virginica
+
+# Train: first 25 of each class
+train_idx <- c(1:25, 51:75, 101:125)
+# Test: remaining 25 of each class
+test_idx <- c(26:50, 76:100, 126:150)
+
+train_data <- iris[train_idx, 1:4]
+train_labels <- iris[train_idx, 5]
+
+test_data <- iris[test_idx, 1:4]
+test_labels <- iris[test_idx, 5]
+
+# Isolate training data by class for depth computation
+train_setosa <- train_data[train_labels == "setosa", ]
+train_versicolor <- train_data[train_labels == "versicolor", ]
+train_virginica <- train_data[train_labels == "virginica", ]
+```
+
+## Depth Computation and Classification
+We will calculate the **Mahalanobis Depth** of every test point with respect to each of the three training groups. Mahalanobis depth is chosen because it satisfies the four core properties of a statistical depth function (Affine invariance, Maximality at center, Monotonicity relative to deepest point, Vanishing at infinity) and is computationally robust for $d=4$ without the geometric boundary issues sometimes seen in Halfspace depth with small samples.
+
+```{r}
+# Compute depths for all test points w.r.t the setosa training cloud
+depth_wrt_setosa <- depth.Mahalanobis(test_data, train_setosa)
+
+# Compute depths for all test points w.r.t the versicolor training cloud
+depth_wrt_versicolor <- depth.Mahalanobis(test_data, train_versicolor)
+
+# Compute depths for all test points w.r.t the virginica training cloud
+depth_wrt_virginica <- depth.Mahalanobis(test_data, train_virginica)
+
+# Matrix of depths: rows are test points, columns are target classes
+depth_matrix <- cbind(
+  setosa = depth_wrt_setosa,
+  versicolor = depth_wrt_versicolor,
+  virginica = depth_wrt_virginica
+)
+
+# Apply Maximum Depth Classifier (Assuming equal priors)
+# For each row (test point), find the column (class) with the highest depth
+predicted_labels <- apply(depth_matrix, 1, function(row) {
+  names(which.max(row))
+})
+
+# Ensure factors map correctly for evaluation
+predicted_labels <- factor(predicted_labels, levels = levels(test_labels))
+```
+
+## Model Evaluation
+
+To evaluate the performance of our Depth-Based Classifier, we generate a confusion matrix and calculate the overall accuracy.
+
+```{r}
+# Confusion Matrix
+conf_matrix <- table(Predicted = predicted_labels, Actual = test_labels)
+print(conf_matrix)
+
+# Accuracy Calculation
+accuracy <- sum(diag(conf_matrix)) / sum(conf_matrix)
+cat("Classification Accuracy: ", round(accuracy * 100, 2), "%\n")
+```
+
+# Interpretation & Conclusion
+
+Based on the Depth-Based Classification algorithm output:
+
+- **Performance on Separable Classes (setosa):** The classifier achieved perfect accuracy for the setosa class. All 25 test points belonging to setosa were correctly identified. In 4-dimensional space, the setosa data cloud is highly isolated from the other two species. Consequently, test points belonging to setosa achieve a very high depth strictly in the setosa training cloud and near-zero depth in the others, making the maximum depth decision unambiguous.
+
+- **Performance on Overlapping Classes** (versicolor vs virginica): The algorithm performed exceptionally well on distinguishing versicolor and virginica. These two classes are known to overlap significantly in standard linear projections, often causing traditional linear classifiers to struggle. By using data depth, the classification boundary naturally adapts to the location and scatter of each class. The algorithm accurately identified the vast majority of these test points based on which multidimensional "center" they were relatively closer to.
+
+- **Robustness of Depth Methods:** The high overall classification accuracy validates the theory that Data Depth acts as a powerful surrogate for probability density. By classifying points based strictly on their center-outward ranking relative to the empirical training sets, we successfully bypassed the need for complex bandwidth selection and prior probability estimations required in KDE-based Bayes classification. This demonstrates that Depth-based Supervised Learning is a highly competitive, non-parametric technique, especially when the underlying probability densities are unknown or difficult to model.
