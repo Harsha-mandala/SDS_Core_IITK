@@ -1,0 +1,70 @@
+---
+title: "Visualization of Time Series Data-Global Temperature"
+author: "Arnab Hazra"
+date: "2024-08-06"
+output:
+  html_document:
+    df_print: paged
+---
+
+```{r, echo=TRUE}
+
+rm(list = ls())
+
+library(this.path)
+
+mydir <- this.path::here()
+setwd(mydir)
+
+library(astsa)
+
+```
+
+Annual temperature anomalies (in degree centigrade) averaged over the Earth’s land area from 1850 to 2023. Anomalies are with respect to the 1991-2020 average.
+
+Annual sea surface temperature anomalies averaged over the part of the ocean that is free of ice at all times (open ocean) from 1850 to 2023. Anomalies are with respect to the 1991-2020 average.
+
+```{r, echo=TRUE, fig.height=5, fig.width=5}
+
+gtemp_land
+gtemp_ocean
+
+class(gtemp_land)
+class(gtemp_ocean)
+
+tsplot(cbind(gtemp_land, gtemp_ocean), spaghetti=TRUE, pch=c(20, 18), type="o", 
+       col=astsa.col(c(4, 2), .5), xlab = "Year",
+       ylab="Global Annual Mean Temp Change (\u00B0C)")
+legend("topleft", legend=c("Land Surface","Sea Surface"), lty=1, pch=c(20, 18), 
+       col=c(4, 2), bg="white")
+
+library(ggplot2)
+
+tt <- as.vector(time(gtemp_land))
+
+tt
+
+p <- ggplot() + geom_point(aes(x = tt, y = as.vector(gtemp_land)), 
+                           size = 1, color = "red") + 
+  geom_line(aes(x = tt, y = as.vector(gtemp_land), color = "red"), 
+            linewidth = 0.5) + 
+  geom_point(aes(x = tt, y = as.vector(gtemp_ocean)), 
+             size = 1, color = "blue") + 
+  geom_line(aes(x = tt, y = as.vector(gtemp_ocean), color = "blue"), 
+            linewidth = 0.5) + 
+  xlab("Year") + ylab("Global Annual Mean Temp Change (\u00B0C)") + 
+  theme(axis.text=element_text(size=15),
+        axis.title=element_text(size=15)) + 
+  scale_color_identity(breaks = c("red", "blue"),
+                       guide = "legend",
+                       name = NULL,
+                       labels = c("Land Surface", "Sea Surface")) + 
+  theme(legend.text.align = 0,
+        legend.position = c(0.3, 0.8),
+        legend.text=element_text(size=15),
+        legend.title = element_text(size=15),
+        legend.key.width = unit(1,"cm"))
+
+print(p)
+
+```

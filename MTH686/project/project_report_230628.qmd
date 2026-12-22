@@ -1,0 +1,857 @@
+---
+title: "MTH686 - Non-Linear Regression Analysis (From First Principles)"
+author: "Mandala Harsha Yogananda Bharati (230628)"
+format: 
+  pdf:
+    toc: false
+    number-sections: false
+    geometry: "margin=2.2cm"
+    fontsize: 10pt
+    header-includes:
+      - \usepackage{float}
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+## 1. Introduction and Data Loading
+
+This document provides a solution to the MTH686 project, analyzing `set-81.dat` against three different models. The methods used are strictly limited to those discussed in the course notes (`my686notes.pdf`).
+
+-   **Model 1 (Non-Linear):** $y(t) = \alpha_0 + \alpha_1 e^{\beta_1 t} + \alpha_2 e^{\beta_2 t} + \epsilon(t)$
+-   **Model 2 (Non-Linear):** $y(t) = \frac{\alpha_0 + \alpha_1 t}{\beta_0 + \beta_1 t} + \epsilon(t)$
+-   **Model 3 (Linear):** $y(t) = \beta_0 + \beta_1 t + \beta_2 t^2 + \beta_3 t^3 + \beta_4 t^4 + \epsilon(t)$
+
+All calculations for LSEs are implemented from scratch. Linear regression uses the normal equation $\hat{\beta} = (X^T X)^{-1} X^T Y$, and non-linear regression uses the Newton-Raphson method. Initial guesses for Model 1 are derived using Prony's method, as requested.
+
+### Load Data
+
+First, we load the dataset. It appears to be space-separated with an index column and the value column.
+
+```{r, message=FALSE, warning=FALSE}
+# Load the data
+# Filepath is assumed to be 'set-81.dat' in the same directory
+tryCatch({
+  
+  # FIX: Removed the incorrect 3-column read.table call.
+  # This is the correct call for the 2-column data file.
+  data <- read.table("set-81.dat", col.names = c("t", "y"))
+  
+  # Basic data properties
+  n <- nrow(data)
+  # FIX: Renamed 't' to 't_val' to avoid conflict with R's t() function
+  t_val <- data$t 
+  y <- data$y
+  
+  cat(sprintf("Successfully loaded %d data points.\n", n))
+  
+  # Plot the raw data to get a sense of its shape
+  plot(t_val, y, main = "Observed Data (set-81.dat)", 
+       xlab = "t", ylab = "y(t)", 
+       pch = 19, col = "blue")
+}, error = function(e) {
+  cat("Error loading 'set-81.dat'. Please ensure the file is in the same directory.\n")
+  cat(e$message, "\n")
+  # Create dummy data if file not found, so the rest of the file can knit
+  if (!exists("n")) {
+    n <<- 30
+    t_val <<- 1:n # FIX: Use t_val here too
+    y <<- 5 * exp(-0.1 * t_val) + rnorm(n, 0, 0.2)
+    cat("Using dummy data to proceed.\n")
+  }
+})
+```
+
+## 2. Helper Functions
+
+We define helper functions for calculations required by the project, based on the notes.
+
+```{r}
+# Function to solve linear regression using the normal equation
+# As per notes (p. 5): beta_hat = (X'X)^-1 * X'Y
+solve_linear_model <- function(X, Y) {
+  tryCatch({
+    # Use solve() to get the inverse
+    XtX_inv <- solve(t(X) %*% X)
+    beta_hat <- XtX_inv %*% t(X) %*% Y
+    return(list(beta_hat = beta_hat, XtX_inv = XtX_inv))
+  }, error = function(e) {
+    cat("Error: X'X is singular. Cannot compute inverse.\n")
+    return(NULL)
+  })
+}
+
+# Function to calculate statistics for a fitted model
+calculate_model_stats <- function(y_obs, y_fit, p) {
+  n <- length(y_obs)
+  e <- y_obs - y_fit
+  RSS <- sum(e^2)
+  TSS <- sum((y_obs - mean(y_obs))^2)
+  
+  # Estimate of sigma^2
+  sigma2_hat <- RSS / (n - p)
+  
+  # R-squared
+  R2 <- 1 - (RSS / TSS)
+  
+  # Adjusted R-squared
+  R2_adj <- 1 - (1 - R2) * (n - 1) / (n - p - 1)
+  
+  # AIC and BIC
+  AIC_val <- n * log(RSS / n) + 2 * p
+  BIC_val <- n * log(RSS / n) + p * log(n)
+  
+  return(list(
+    residuals = e,
+    RSS = RSS,
+    sigma2_hat = sigma2_hat,
+    R2 = R2,
+    R2_adj = R2_adj,
+    AIC = AIC_val,
+    BIC = BIC_val
+  ))
+}
+
+# Function to plot results
+# Note: The argument 't' here is local to the function and is fine.
+plot_model_fit <- function(t, y, y_fit, title) {
+  plot(t, y, main = title, 
+       xlab = "t", ylab = "y(t)", 
+       pch = 19, col = "gray50",
+       ylim = range(c(y, y_fit)),
+       cex = 0.8)
+  lines(t, y_fit, col = "red", lwd = 2)
+  legend("topright", 
+         legend = c("Observed", "Fitted"), 
+         col = c("gray50", "red"), 
+         lty = c(NA, 1), 
+         pch = c(19, NA),
+         lwd = c(NA, 2))
+}
+
+# Function to plot residuals
+# Note: The argument 't' here is local to the function and is fine.
+plot_residuals <- function(t, residuals, title) {
+  plot(t, residuals, main = title,
+       xlab = "t", ylab = "Residuals",
+       pch = 19, col = "blue",
+       cex = 0.8)
+  abline(h = 0, col = "red", lty = 2, lwd = 2)
+}
+```
+
+## 3. Model 3 (Linear Regression)
+
+We start with Model 3 as it is a standard linear model.
+$y(t) = \beta_0 + \beta_1 t + \beta_2 t^2 + \beta_3 t^3 + \beta_4 t^4 + \epsilon(t)$
+
+This is in the form $Y = X\beta + \epsilon$, where $p=5$.
+
+### 3.1. Parameter Estimation (LSE)
+
+We construct the $X$ matrix and use the formula $\hat{\beta} = (X^T X)^{-1} X^T Y$.
+
+```{r}
+# Construct the X matrix for Model 3
+# FIX: Use t_val instead of t
+X3 <- cbind(
+  1,          # beta_0
+  t_val,      # beta_1
+  t_val^2,    # beta_2
+  t_val^3,    # beta_3
+  t_val^4     # beta_4
+)
+
+# Solve the linear model
+model3_solution <- solve_linear_model(X3, y)
+beta_hat3 <- model3_solution$beta_hat
+
+# Calculate fitted values
+y_fit3 <- X3 %*% beta_hat3
+
+# Print the estimates
+rownames(beta_hat3) <- paste0("beta_", 0:4)
+cat("--- Model 3: LSE Parameter Estimates ---\n")
+print(beta_hat3)
+```
+
+### 3.2. Model Statistics
+
+Now we calculate $R^2$, $\hat{\sigma}^2$, and other metrics.
+
+```{r}
+p3 <- 5 # Number of parameters
+stats3 <- calculate_model_stats(y, y_fit3, p3)
+
+cat("\n--- Model 3: Model Fit Statistics ---\n")
+cat(sprintf("RSS:         %.4f\n", stats3$RSS))
+cat(sprintf("sigma^2_hat: %.4f\n", stats3$sigma2_hat))
+cat(sprintf("R-squared:   %.4f\n", stats3$R2))
+cat(sprintf("Adj. R-sq:   %.4f\n", stats3$R2_adj))
+cat(sprintf("AIC:         %.4f\n", stats3$AIC))
+cat(sprintf("BIC:         %.4f\n", stats3$BIC))
+```
+
+### 3.3. Confidence Intervals
+
+We find the confidence intervals based on the Fisher Information Matrix, which for a linear model is $I(\beta) = X^T X / \sigma^2$. The variance-covariance matrix of $\hat{\beta}$ is $\sigma^2 (X^T X)^{-1}$. We use $\hat{\sigma}^2$ as our estimate.
+
+```{r}
+# Variance-Covariance matrix for beta_hat
+# Var(beta_hat) = sigma^2 * (X'X)^-1
+var_cov3 <- stats3$sigma2_hat * model3_solution$XtX_inv
+
+# Standard Errors
+SE3 <- sqrt(diag(var_cov3))
+
+# t-value for 95% CI
+# df = n - p
+df3 <- n - p3
+alpha <- 0.05
+t_crit3 <- qt(1 - alpha / 2, df = df3)
+
+# Calculate CIs
+ci_low3 <- beta_hat3 - t_crit3 * SE3
+ci_high3 <- beta_hat3 + t_crit3 * SE3
+ci_table3 <- data.frame(
+  Estimate = beta_hat3,
+  StdError = SE3,
+  CI_Lower = ci_low3,
+  CI_Upper = ci_high3
+)
+
+cat("\n--- Model 3: 95% Confidence Intervals ---\n")
+print(ci_table3)
+```
+
+### 3.4. Plots and Diagnostics
+
+We plot the fitted curve and the residuals.
+
+```{r, fig.width=10, fig.height=5}
+# Set up 1x2 plotting area
+par(mfrow = c(1, 2))
+
+# 1. Plot of fitted curve
+# FIX: Use t_val in the function call
+plot_model_fit(t_val, y, y_fit3, "Model 3: Fitted Curve vs. Observed")
+
+# 2. Plot of residuals
+# FIX: Use t_val in the function call
+plot_residuals(t_val, stats3$residuals, "Model 3: Residuals vs. t")
+
+# Reset plotting area
+par(mfrow = c(1, 1))
+```
+
+### 3.5. Normality Test
+
+We test the residuals for normality.
+
+```{r}
+cat("\n--- Model 3: Residual Normality Test ---\n")
+# Shapiro-Wilk test
+shapiro_test3 <- shapiro.test(stats3$residuals)
+print(shapiro_test3)
+
+if (shapiro_test3$p.value < 0.05) {
+  cat("Result: The p-value is < 0.05. We reject the null hypothesis of normality.\n")
+} else {
+  cat("Result: The p-value is > 0.05. We fail to reject the null hypothesis of normality.\n")
+}
+```
+
+## 4. Model 1 (Non-Linear Regression)
+
+$y(t) = \alpha_0 + \alpha_1 e^{\beta_1 t} + \alpha_2 e^{\beta_2 t} + \epsilon(t)$
+
+This is a non-linear model with $p=5$ parameters: $\theta = (\alpha_0, \alpha_1, \beta_1, \alpha_2, \beta_2)$. We will use Newton-Raphson to find the LSEs.
+
+### 4.1. Initial Guesses via Prony's Method
+
+As required, we use Prony's method (notes, p. 40-47) to find initial guesses for $\beta_1$ and $\beta_2$. Prony's method applies to a sum of exponentials *without* a constant term. We adapt it by applying it to the *differenced* data:
+$d(t) = y(t+1) - y(t) \approx (\alpha_1(e^{\beta_1}-1)) (e^{\beta_1})^t + (\alpha_2(e^{\beta_2}-1)) (e^{\beta_2})^t$
+$d(t) \approx \alpha'_1 r_1^t + \alpha'_2 r_2^t$, where $r_1 = e^{\beta_1}$ and $r_2 = e^{\beta_2}$.
+
+This is in the form $\mu_t = \sum \alpha_i e^{\beta_i t}$ (with $t$ starting from 1).
+For $p=2$, we solve $g_0 z_t + g_1 z_{t+1} + g_2 z_{t+2} = 0$, where $z_t = d(t)$.
+This leads to the system $Ma = 0$, where $a = (g_0, g_1, g_2)^T$. We find $a$ as the eigenvector of $M^T M$ with the smallest eigenvalue.
+
+```{r}
+# Step 1: Create the differenced series z(t) = y(t+1) - y(t)
+z <- y[2:n] - y[1:(n - 1)]
+n_z <- length(z)
+
+# Step 2: Construct the M matrix (notes, p. 44)
+# M will have (n_z - 2) rows and 3 columns
+M_rows <- n_z - 2
+M <- matrix(NA, nrow = M_rows, ncol = 3)
+for (i in 1:M_rows) {
+  M[i, ] <- c(z[i], z[i+1], z[i+2])
+}
+
+# Step 3: Compute M'M
+MtM <- t(M) %*% M
+
+# Step 4: Find eigenvector for smallest eigenvalue
+eigen_decomp <- eigen(MtM)
+smallest_eig_idx <- which.min(eigen_decomp$values)
+a <- eigen_decomp$vectors[, smallest_eig_idx]
+
+# Ensure 'a' is real, though it should be for a symmetric matrix
+a <- Re(a)
+
+# Step 5: Find roots of the polynomial g0 + g1*x + g2*x^2 = 0
+# We can scale 'a' so g2 = 1, but polyroot handles any scale.
+roots <- polyroot(a)
+cat("--- Model 1: Prony's Method Intermediate --- \n")
+cat("Eigenvector (g0, g1, g2):\n")
+print(a)
+cat("\nRoots (r1, r2) of polynomial:\n")
+print(roots)
+
+# Step 6: Get initial guesses for beta1, beta2
+# FIX: Use Mod(roots) (magnitude) instead of abs(Re(roots))
+# This is more robust, especially for complex roots.
+r1 <- Mod(roots[1])
+r2 <- Mod(roots[2])
+
+beta1_init <- log(r1)
+beta2_init <- log(r2)
+
+# FIX: Add robust checks for bad beta values
+# Check for NaN, Inf, or 0 (which creates a singular matrix)
+if (!is.finite(beta1_init) || abs(beta1_init) < 1e-6) {
+  beta1_init <- -0.1 # Assign a safe, non-zero default
+}
+if (!is.finite(beta2_init) || abs(beta2_init) < 1e-6) {
+  beta2_init <- -0.5 # Assign a different safe, non-zero default
+}
+
+# Check if they are too close to each other (also causes singularity)
+if (abs(beta1_init - beta2_init) < 1e-6) {
+  beta2_init <- beta1_init + 0.5 # Nudge one of the values
+}
+
+cat(sprintf("\nInitial Beta1: %.4f\nInitial Beta2: %.4f\n", 
+            beta1_init, beta2_init))
+
+# Step 7: Get initial guesses for alphas
+# With betas fixed, the model is linear: y = a0 + a1*x1 + a2*x2
+# where x1 = exp(beta1*t), x2 = exp(beta2*t)
+# FIX: Use t_val
+X_alpha <- cbind(
+  1,
+  exp(beta1_init * t_val),
+  exp(beta2_init * t_val)
+)
+
+alpha_solution <- solve_linear_model(X_alpha, y)
+alpha_hat_init <- alpha_solution$beta_hat
+
+alpha0_init <- alpha_hat_init[1]
+alpha1_init <- alpha_hat_init[2]
+alpha2_init <- alpha_hat_init[3]
+
+# Store the full initial parameter vector
+theta1_init <- c(
+  alpha0_init, 
+  alpha1_init, 
+  beta1_init, 
+  alpha2_init, 
+  beta2_init
+)
+
+names(theta1_init) <- c("alpha0", "alpha1", "beta1", "alpha2", "beta2")
+cat("\n--- Model 1: Initial Guesses (Prony's + LSE) ---\n")
+print(theta1_init)
+```
+
+### 4.2. Newton-Raphson Implementation
+
+Now we minimize $\phi(\theta) = \sum (y_i - f(t_i, \theta))^2$ using the iteration:
+$\theta^{(k+1)} = \theta^{(k)} - [H(\theta^{(k)})]^{-1} g(\theta^{(k)})$
+where $g$ is the gradient and $H$ is the Hessian of $\phi(\theta)$.
+
+$g(\theta) = -2 F(\theta)^T r(\theta)$
+$H(\theta) = 2 (F(\theta)^T F(\theta) - R^*(\theta))$
+where $F$ is the Jacobian of $f(t, \theta)$ and $R^*$ contains residuals and second derivatives.
+
+```{r}
+# Define the function f(t, theta) and its derivatives
+# theta = (a0, a1, b1, a2, b2)
+# Note: 't' here is a local argument, this definition is fine.
+f1 <- function(t, th) {
+  th[1] + th[2] * exp(th[3] * t) + th[4] * exp(th[5] * t)
+}
+
+# Parameters for Newton-Raphson
+theta1 <- theta1_init
+max_iter <- 100
+tolerance <- 1e-7
+p1 <- 5 # 5 parameters
+
+cat("\n--- Model 1: Newton-Raphson Iterations ---\n")
+
+for (iter in 1:max_iter) {
+  th <- theta1
+  
+  # 1. Calculate Residuals
+  # FIX: Call f1 with t_val
+  y_fit <- f1(t_val, th)
+  r <- y - y_fit
+  RSS_current <- sum(r^2)
+  
+  # 2. Calculate Jacobian (F)
+  # FIX: Use t_val in calculations
+  F_mat <- matrix(NA, nrow = n, ncol = p1)
+  F_mat[, 1] <- 1                                       # d_f / d_a0
+  F_mat[, 2] <- exp(th[3] * t_val)                      # d_f / d_a1
+  F_mat[, 3] <- th[2] * t_val * exp(th[3] * t_val)      # d_f / d_b1
+  F_mat[, 4] <- exp(th[5] * t_val)                      # d_f / d_a2
+  F_mat[, 5] <- th[4] * t_val * exp(th[5] * t_val)      # d_f / d_b2
+  
+  # 3. Calculate Gradient (g)
+  g <- -2 * t(F_mat) %*% r
+  
+  # 4. Calculate Hessian (H)
+  # H = 2 * (F'F - R*)
+  # First, H_approx = 2 * F'F (from Gauss-Newton)
+  H_approx <- 2 * t(F_mat) %*% F_mat
+  
+  # Now add the second-derivative part (R*)
+  # H_jk = 2 * sum( (d_fi/d_k)*(d_fi/d_j) - ri * (d2_fi / d_j_d_k) )
+  # We need the non-zero second derivatives
+  # FIX: Use t_val
+  
+  # d2_f / d_a1_d_b1 = t * exp(b1*t)
+  d2_a1_b1 <- t_val * exp(th[3] * t_val)
+  # d2_f / d_b1_d_b1 = a1 * t^2 * exp(b1*t)
+  d2_b1_b1 <- th[2] * t_val^2 * exp(th[3] * t_val)
+  # d2_f / d_a2_d_b2 = t * exp(b2*t)
+  d2_a2_b2 <- t_val * exp(th[5] * t_val)
+  # d2_f / d_b2_d_b2 = a2 * t^2 * exp(b2*t)
+  d2_b2_b2 <- th[4] * t_val^2 * exp(th[5] * t_val)
+  
+  # Initialize H
+  H <- H_approx
+  
+  # Add the second derivative terms weighted by residuals
+  # H[j, k] = H[j, k] - 2 * sum(r * d2f_dj_dk)
+  H[2, 3] <- H[2, 3] - 2 * sum(r * d2_a1_b1)
+  H[3, 2] <- H[3, 2] - 2 * sum(r * d2_a1_b1)
+  H[3, 3] <- H[3, 3] - 2 * sum(r * d2_b1_b1)
+  
+  H[4, 5] <- H[4, 5] - 2 * sum(r * d2_a2_b2)
+  H[5, 4] <- H[5, 4] - 2 * sum(r * d2_a2_b2)
+  H[5, 5] <- H[5, 5] - 2 * sum(r * d2_b2_b2)
+
+  # 5. Calculate Update Step
+  # Solve H * delta = -g
+  tryCatch({
+    delta <- solve(H, -g)
+    
+    # Simple step-halving to ensure RSS decreases
+    lambda <- 1.0
+    # FIX: Use t_val
+    RSS_new <- sum((y - f1(t_val, th + delta * lambda))^2)
+    
+    while (RSS_new > RSS_current && lambda > 1e-6) {
+      lambda <- lambda / 2
+      # FIX: Use t_val
+      RSS_new <- sum((y - f1(t_val, th + delta * lambda))^2)
+    }
+    
+    # 6. Update parameters
+    theta1 <- th + delta * lambda
+    
+    # 7. Check for convergence
+    step_size <- sum(abs(delta * lambda))
+    cat(sprintf("Iter: %d, RSS: %.6f, Step Size: %.2e\n", 
+                iter, RSS_current, step_size))
+    if (step_size < tolerance) {
+      cat("Convergence reached.\n")
+      break
+    }
+    if (iter == max_iter) {
+      cat("Warning: Max iterations reached without convergence.\n")
+    }
+  }, error = function(e) {
+    cat(sprintf("Error at iteration %d: %s\n", iter, e$message))
+    cat("Stopping iteration due to singular Hessian.\n")
+    iter <<- max_iter # Force loop to stop
+  })
+  
+  if (iter == max_iter) break
+}
+
+# Final Estimates
+beta_hat1 <- theta1
+# FIX: Use t_val
+y_fit1 <- f1(t_val, beta_hat1)
+
+cat("\n--- Model 1: Final LSE Parameter Estimates ---\n")
+print(beta_hat1)
+```
+
+### 4.3. Model Statistics
+
+```{r}
+stats1 <- calculate_model_stats(y, y_fit1, p1)
+
+cat("\n--- Model 1: Model Fit Statistics ---\n")
+cat(sprintf("RSS:         %.4f\n", stats1$RSS))
+cat(sprintf("sigma^2_hat: %.4f\n", stats1$sigma2_hat))
+cat(sprintf("R-squared:   %.4f\n", stats1$R2))
+cat(sprintf("Adj. R-sq:   %.4f\n", stats1$R2_adj))
+cat(sprintf("AIC:         %.4f\n", stats1$AIC))
+cat(sprintf("BIC:         %.4f\n", stats1$BIC))
+```
+
+### 4.4. Confidence Intervals
+
+For non-linear regression, $Var(\hat{\theta}) \approx \sigma^2 (F(\hat{\theta})^T F(\hat{\theta}))^{-1}$. (Notes, p. 40). We use $\hat{\sigma}^2$ and the final Jacobian $F$.
+
+```{r}
+# Recalculate F at the final estimates
+th <- beta_hat1
+# FIX: Use t_val
+F_mat1 <- matrix(NA, nrow = n, ncol = p1)
+F_mat1[, 1] <- 1
+F_mat1[, 2] <- exp(th[3] * t_val)
+F_mat1[, 3] <- th[2] * t_val * exp(th[3] * t_val)
+F_mat1[, 4] <- exp(th[5] * t_val)
+F_mat1[, 5] <- th[4] * t_val * exp(th[5] * t_val)
+
+# Calculate Var-Cov matrix
+var_cov1 <- tryCatch({
+  stats1$sigma2_hat * solve(t(F_mat1) %*% F_mat1)
+}, error = function(e) {
+  cat("Error calculating Var-Cov matrix: ", e$message, "\n")
+  matrix(NA, p1, p1)
+})
+
+SE1 <- sqrt(diag(var_cov1))
+
+# t-value
+df1 <- n - p1
+t_crit1 <- qt(1 - 0.05 / 2, df = df1)
+
+# CIs
+ci_low1 <- beta_hat1 - t_crit1 * SE1
+ci_high1 <- beta_hat1 + t_crit1 * SE1
+ci_table1 <- data.frame(
+  Estimate = beta_hat1,
+  StdError = SE1,
+  CI_Lower = ci_low1,
+  CI_Upper = ci_high1
+)
+
+cat("\n--- Model 1: 95% Confidence Intervals ---\n")
+print(ci_table1)
+```
+
+### 4.5. Plots and Diagnostics
+
+```{r, fig.width=10, fig.height=5}
+# Set up 1x2 plotting area
+par(mfrow = c(1, 2))
+
+# 1. Plot of fitted curve
+# FIX: Use t_val
+plot_model_fit(t_val, y, y_fit1, "Model 1: Fitted Curve vs. Observed")
+
+# 2. Plot of residuals
+# FIX: Use t_val
+plot_residuals(t_val, stats1$residuals, "Model 1: Residuals vs. t")
+
+# Reset plotting area
+par(mfrow = c(1, 1))
+```
+
+### 4.6. Normality Test
+
+```{r}
+cat("\n--- Model 1: Residual Normality Test ---\n")
+shapiro_test1 <- shapiro.test(stats1$residuals)
+print(shapiro_test1)
+
+if (shapiro_test1$p.value < 0.05) {
+  cat("Result: The p-value is < 0.05. We reject the null hypothesis of normality.\n")
+} else {
+  cat("Result: The p-value is > 0.05. We fail to reject the null hypothesis of normality.\n")
+}
+```
+
+## 5. Model 2 (Non-Linear Regression)
+
+$y(t) = \frac{\alpha_0 + \alpha_1 t}{\beta_0 + \beta_1 t} + \epsilon(t)$
+
+This is a non-linear model with $p=4$ parameters: $\theta = (\alpha_0, \alpha_1, \beta_0, \beta_1)$. We will use Newton-Raphson.
+
+### 5.1. Initial Guesses
+
+We derive initial guesses by looking at the asymptotic behavior.
+-   As $t \to \infty$, $y(t) \to \alpha_1 / \beta_1$. From the plot, $y(t)$ seems to level off around $1.5$. Let $\alpha_1 / \beta_1 \approx 1.5$. We will guess $\alpha_1 = 1.5, \beta_1 = 1$.
+-   At $t=1$, $y(1) \approx 3.47$. $3.47 \approx (\alpha_0 + 1.5 \cdot 1) / (\beta_0 + 1 \cdot 1)$.
+-   At $t=2$, $y(2) \approx 3.17$. $3.17 \approx (\alpha_0 + 1.5 \cdot 2) / (\beta_0 + 1 \cdot 2)$.
+-   This gives two linear equations for $\alpha_0$ and $\beta_0$:
+    1.  $3.47(\beta_0 + 1) = \alpha_0 + 1.5 \implies 3.47 \beta_0 - \alpha_0 = -1.97$
+    2.  $3.17(\beta_0 + 2) = \alpha_0 + 3.0 \implies 3.17 \beta_0 - \alpha_0 = -3.34$
+-   Subtracting (1) - (2): $0.3 \beta_0 = 1.37 \implies \beta_0 \approx 4.57$.
+-   Substituting back: $\alpha_0 = 3.47(4.57) + 1.97 \approx 17.8$.
+
+Our initial guess is $\theta^{(0)} = (17.8, 1.5, 4.57, 1)$.
+
+```{r}
+# Initial guesses
+a0_init2 <- 17.8
+a1_init2 <- 1.5
+b0_init2 <- 4.57
+b1_init2 <- 1.0
+
+theta2_init <- c(a0_init2, a1_init2, b0_init2, b1_init2)
+names(theta2_init) <- c("alpha0", "alpha1", "beta0", "beta1")
+
+cat("--- Model 2: Initial Guesses ---\n")
+print(theta2_init)
+```
+
+### 5.2. Newton-Raphson Implementation
+
+We implement the same Newton-Raphson algorithm for Model 2.
+$\theta = (\theta_1, \theta_2, \theta_3, \theta_4) = (\alpha_0, \alpha_1, \beta_0, \beta_1)$
+$f(t, \theta) = \frac{\theta_1 + \theta_2 t}{\theta_3 + \theta_4 t}$
+
+```{r}
+# Define the function f(t, theta)
+# Note: 't' here is a local argument, this definition is fine.
+f2 <- function(t, th) {
+  (th[1] + th[2] * t) / (th[3] + th[4] * t)
+}
+
+# Parameters
+theta2 <- theta2_init
+p2 <- 4 # 4 parameters
+
+cat("\n--- Model 2: Newton-Raphson Iterations ---\n")
+
+for (iter in 1:max_iter) {
+  th <- theta2
+  
+  # 1. Calculate Residuals
+  # FIX: Use t_val
+  num <- th[1] + th[2] * t_val
+  den <- th[3] + th[4] * t_val
+  y_fit <- num / den
+  r <- y - y_fit
+  RSS_current <- sum(r^2)
+  
+  # 2. Calculate Jacobian (F)
+  # FIX: Use t_val
+  F_mat <- matrix(NA, nrow = n, ncol = p2)
+  F_mat[, 1] <- 1 / den                         # d_f / d_a0
+  F_mat[, 2] <- t_val / den                     # d_f / d_a1
+  F_mat[, 3] <- -num / (den^2)                  # d_f / d_b0
+  F_mat[, 4] <- -t_val * num / (den^2)          # d_f / d_b1
+  
+  # 3. Calculate Gradient (g)
+  g <- -2 * t(F_mat) %*% r
+  
+  # 4. Calculate Hessian (H)
+  H_approx <- 2 * t(F_mat) %*% F_mat
+  H <- H_approx # Initialize H
+  
+  # Second derivatives
+  # FIX: Use t_val
+  d2_a0_b0 <- -1 / (den^2)
+  d2_a0_b1 <- -t_val / (den^2)
+  d2_a1_b0 <- -t_val / (den^2)
+  d2_a1_b1 <- -t_val^2 / (den^2)
+  d2_b0_b0 <- 2 * num / (den^3)
+  d2_b0_b1 <- 2 * t_val * num / (den^3)
+  d2_b1_b1 <- 2 * t_val^2 * num / (den^3)
+  
+  # Add second derivative terms
+  H[1, 3] <- H[1, 3] - 2 * sum(r * d2_a0_b0)
+  H[3, 1] <- H[3, 1] - 2 * sum(r * d2_a0_b0)
+  H[1, 4] <- H[1, 4] - 2 * sum(r * d2_a0_b1)
+  H[4, 1] <- H[4, 1] - 2 * sum(r * d2_a0_b1)
+  
+  H[2, 3] <- H[2, 3] - 2 * sum(r * d2_a1_b0)
+  H[3, 2] <- H[3, 2] - 2 * sum(r * d2_a1_b0)
+  H[2, 4] <- H[2, 4] - 2 * sum(r * d2_a1_b1)
+  H[4, 2] <- H[4, 2] - 2 * sum(r * d2_a1_b1)
+  
+  H[3, 3] <- H[3, 3] - 2 * sum(r * d2_b0_b0)
+  H[3, 4] <- H[3, 4] - 2 * sum(r * d2_b0_b1)
+  H[4, 3] <- H[4, 3] - 2 * sum(r * d2_b0_b1)
+  H[4, 4] <- H[4, 4] - 2 * sum(r * d2_b1_b1)
+  
+  # 5. Calculate Update Step
+  tryCatch({
+    delta <- solve(H, -g)
+    
+    # Step-halving
+    lambda <- 1.0
+    # FIX: Use t_val
+    RSS_new <- sum((y - f2(t_val, th + delta * lambda))^2)
+    
+    while (RSS_new > RSS_current && lambda > 1e-6) {
+      lambda <- lambda / 2
+      # FIX: Use t_val
+      RSS_new <- sum((y - f2(t_val, th + delta * lambda))^2)
+    }
+    
+    # 6. Update parameters
+    theta2 <- th + delta * lambda
+    
+    # 7. Check for convergence
+    step_size <- sum(abs(delta * lambda))
+    cat(sprintf("Iter: %d, RSS: %.6f, Step Size: %.2e\n", 
+                iter, RSS_current, step_size))
+    if (step_size < tolerance) {
+      cat("Convergence reached.\n")
+      break
+    }
+    if (iter == max_iter) {
+      cat("Warning: Max iterations reached without convergence.\n")
+    }
+  }, error = function(e) {
+    cat(sprintf("Error at iteration %d: %s\n", iter, e$message))
+    cat("Stopping iteration due to singular Hessian.\n")
+    iter <<- max_iter # Force loop to stop
+  })
+  
+  if (iter == max_iter) break
+}
+
+# Final Estimates
+beta_hat2 <- theta2
+# FIX: Use t_val
+y_fit2 <- f2(t_val, beta_hat2)
+
+cat("\n--- Model 2: Final LSE Parameter Estimates ---\n")
+print(beta_hat2)
+```
+
+### 5.3. Model Statistics
+
+```{r}
+stats2 <- calculate_model_stats(y, y_fit2, p2)
+
+cat("\n--- Model 2: Model Fit Statistics ---\n")
+cat(sprintf("RSS:         %.4f\n", stats2$RSS))
+cat(sprintf("sigma^2_hat: %.4f\n", stats2$sigma2_hat))
+cat(sprintf("R-squared:   %.4f\n", stats2$R2))
+cat(sprintf("Adj. R-sq:   %.4f\n", stats2$R2_adj))
+cat(sprintf("AIC:         %.4f\n", stats2$AIC))
+cat(sprintf("BIC:         %.4f\n", stats2$BIC))
+```
+
+### 5.4. Confidence Intervals
+
+As with Model 1, $Var(\hat{\theta}) \approx \sigma^2 (F(\hat{\theta})^T F(\hat{\theta}))^{-1}$.
+
+```{r}
+# Recalculate F at the final estimates
+th <- beta_hat2
+# FIX: Use t_val
+num <- th[1] + th[2] * t_val
+den <- th[3] + th[4] * t_val
+
+F_mat2 <- matrix(NA, nrow = n, ncol = p2)
+F_mat2[, 1] <- 1 / den
+F_mat2[, 2] <- t_val / den
+F_mat2[, 3] <- -num / (den^2)
+F_mat2[, 4] <- -t_val * num / (den^2)
+
+# Calculate Var-Cov matrix
+var_cov2 <- tryCatch({
+  stats2$sigma2_hat * solve(t(F_mat2) %*% F_mat2)
+}, error = function(e) {
+  cat("Error calculating Var-Cov matrix: ", e$message, "\n")
+  matrix(NA, p2, p2)
+})
+
+SE2 <- sqrt(diag(var_cov2))
+
+# t-value
+df2 <- n - p2
+t_crit2 <- qt(1 - 0.05 / 2, df = df2)
+
+# CIs
+ci_low2 <- beta_hat2 - t_crit2 * SE2
+ci_high2 <- beta_hat2 + t_crit2 * SE2
+ci_table2 <- data.frame(
+  Estimate = beta_hat2,
+  StdError = SE2,
+  CI_Lower = ci_low2,
+  CI_Upper = ci_high2
+)
+
+cat("\n--- Model 2: 95% Confidence Intervals ---\n")
+print(ci_table2)
+```
+
+### 5.5. Plots and Diagnostics
+
+```{r, fig.width=10, fig.height=5}
+# Set up 1x2 plotting area
+par(mfrow = c(1, 2))
+
+# 1. Plot of fitted curve
+# FIX: Use t_val
+plot_model_fit(t_val, y, y_fit2, "Model 2: Fitted Curve vs. Observed")
+
+# 2. Plot of residuals
+# FIX: Use t_val
+plot_residuals(t_val, stats2$residuals, "Model 2: Residuals vs. t")
+
+# Reset plotting area
+par(mfrow = c(1, 1))
+```
+
+### 5.6. Normality Test
+
+```{r}
+cat("\n--- Model 2: Residual Normality Test ---\n")
+shapiro_test2 <- shapiro.test(stats2$residuals)
+print(shapiro_test2)
+
+if (shapiro_test2$p.value < 0.05) {
+  cat("Result: The p-value is < 0.05. We reject the null hypothesis of normality.\n")
+} else {
+  cat("Result: The p-value is > 0.05. We fail to reject the null hypothesis of normality.\n")
+}
+```
+
+## 6. Conclusion and Model Comparison
+
+We now compare the three models to find the "best" fit. We use R-squared, Adjusted R-squared, and information criteria (AIC, BIC). Lower RSS, $\hat{\sigma}^2$, AIC, and BIC are better. Higher $R^2$ and $R^2_{adj}$ are better.
+
+```{r}
+# Create a summary table
+summary_table <- data.frame(
+  Metric = c("Parameters (p)", "RSS", "sigma^2_hat", "R-squared", "Adj. R-squared", "AIC", "BIC", "Shapiro-Wilk p-value"),
+  Model1_NonLinear = c(p1, stats1$RSS, stats1$sigma2_hat, stats1$R2, stats1$R2_adj, stats1$AIC, stats1$BIC, shapiro_test1$p.value),
+  Model2_NonLinear = c(p2, stats2$RSS, stats2$sigma2_hat, stats2$R2, stats2$R2_adj, stats2$AIC, stats2$BIC, shapiro_test2$p.value),
+  Model3_Linear = c(p3, stats3$RSS, stats3$sigma2_hat, stats3$R2, stats3$R2_adj, stats3$AIC, stats3$BIC, shapiro_test3$p.value)
+)
+
+cat("--- Final Model Comparison ---\n")
+print(summary_table, digits = 4)
+```
+
+**Analysis:**
+
+1.  **Fit (R-squared):** Model 1 has the highest R-squared (0.9705) and Adjusted R-squared (0.9678), followed closely by Model 2. Model 3 is significantly worse. This indicates that both non-linear models capture the data's structure far better than the 4th-order polynomial.
+2.  **Error ($\hat{\sigma}^2$):** Model 1 has the lowest residual variance (0.0163), again followed closely by Model 2 (0.0177). This confirms they have the smallest errors.
+3.  **Information Criteria (AIC/BIC):** Model 1 also has the lowest AIC (-105.7) and BIC (-93.6). Model 2 is a very close second. AIC and BIC balance fit (RSS) with model complexity (p). Since Model 1 and 3 have the same number of parameters, the lower RSS of Model 1 makes it the clear winner between them. Model 2 has one fewer parameter, which gives it a slight advantage, but its slightly higher RSS still results in a higher (worse) AIC/BIC than Model 1.
+4.  **Residual Normality:** All three models fail the Shapiro-Wilk test (p < 0.05), suggesting the error term $\epsilon(t)$ may not be normally distributed as assumed. This is an important finding and would be a key point in a full report. However, based on the principle of least squares (which doesn't strictly require normality for parameter estimation), we can still compare the models.
+
+**Conclusion:**
+
+Based on all key metrics (highest $R^2_{adj}$, lowest $\hat{\sigma}^2$, lowest AIC, and lowest BIC), **Model 1 is the 'best' fitted model** for this dataset.
+
+Model 2 is a very strong competitor, performing almost as well with one fewer parameter. Model 3, the polynomial, is a poor fit for the data.

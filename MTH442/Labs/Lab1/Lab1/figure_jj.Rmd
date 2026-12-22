@@ -1,0 +1,55 @@
+---
+title: "Visualization of Time Series Data-JJ"
+author: "Arnab Hazra"
+date: "2024-08-06"
+output: pdf_document
+---
+
+```{r, echo=TRUE}
+
+rm(list = ls())
+
+library(this.path)
+
+mydir <- this.path::here()
+setwd(mydir)
+
+library(astsa)
+
+```
+
+Johnson and Johnson quarterly earnings per share, 84 quarters (21 years) 
+measured from the first quarter of 1960 to the last quarter of 1980.
+
+```{r, echo=TRUE, fig.height=5, fig.width=5}
+
+jj
+
+class(jj) # class of the object "jj"
+
+plot(jj, type="o", ylab="Quarterly Earnings per Share")
+
+jj.vec <- as.vector(jj)
+
+jj.vec
+
+library(stats)
+
+jj.ts <- ts(jj.vec, frequency = 4, start = c(1960, 1))
+
+jj.ts
+
+library(ggplot2)
+
+tt <- seq(1960 + 1/8, 1980 + 7/8, 1/4)
+
+p <- ggplot() + geom_point(aes(x = tt, y = jj.vec), size = 2) + 
+  geom_line(aes(x = tt, y = jj.vec), linewidth = 1) + 
+  ylab("Quarterly Earnings per Share") + 
+  xlab("Year") + 
+  theme(axis.text=element_text(size=15),
+        axis.title=element_text(size=15))
+
+print(p)
+
+```

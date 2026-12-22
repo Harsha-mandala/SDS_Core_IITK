@@ -1,0 +1,208 @@
+---
+title: "MTH442 - Time Series Analysis - Assignment 1"
+author: "Mandala Harsha Yogananda Bharati (230628)"
+format: pdf
+editor: visual
+---
+
+```{r setup, include=FALSE}
+# Load the necessary package for the assignment.
+# The 'astsa' package contains the datasets and some functions we'll need.
+library(astsa)
+```
+
+## Question 1 (Problem 2.1)
+
+In this question, we need to fit a structural model to the log-transformed Johnson & Johnson earnings data to capture trend and seasonal components.
+
+### (a) Fit the regression model
+
+We fit the log of the `jj` data to the given model. For capturing seasonal effects, the model has a time trend(`t`) and quarterly indicator variables(`Q`). To avoid numerical issues with large time values, we'll use a simple quarterly time index (1, 2, 3, ...).
+
+$x_t = \beta t_q + \alpha_1 Q_1(t) + \alpha_2 Q_2(t) + \alpha_3 Q_3(t) + \alpha_4 Q_4(t) + w_t$
+
+```{r}
+# taking the log of the JJ data
+x=log(jj)
+
+# We create a simple integer time index for the trend (quarters).
+t_q=seq_along(jj)
+
+# The quarterly indicators can be created easily using the factor() function.
+# Since the 4 quarterly indicators provide the intercepts for each season.
+# We fit the model without an overall intercept.
+
+Q = factor(cycle(jj))
+fit= lm(x ~ 0 +t_q+Q) 
+summary(fit)
+```
+
+### (b) Estimated average annual increase in the logged earnings per share
+
+`t_q`(The trend coefficient)indicates the average quarterly increase in log earnings.For calculating average annual increase in log units,we multiply this coefficient by 4.
+
+```{r, echo=TRUE}
+# Extracting the coefficient
+beta_q_cap= coef(fit)["t_q"]
+# Annual increase in log units
+ann_log_incr = 4* beta_q_cap
+# Annual % increase
+ann_pct_incr=(exp(ann_log_incr)-1) * 100
+```
+
+The estimated average annual increase in log earnings is `r round(ann_log_incr, 4)`, which corresponds to an annual growth rate of about `r round(ann_pct_incr, 2)`%.
+
+### (c) Change from the third quarter to the fourth quarter
+
+From Q3 to Q4 Change in log earnings is the difference between their respective coefficients ($\alpha_4 - \alpha_3$). Because we are dealing with logs, the percentage change is calculated by taking exponent power this difference and subtracting 1.
+
+```{r, echo=TRUE}
+# Extract the coefficients for Q3 and Q4
+alpha3_cap= coef(fit)["Q3"]
+alpha4_cap= coef(fit)["Q4"]
+log_change_3_to_4= alpha4_cap - alpha3_cap
+percent_change =(exp(log_change_3_to_4) - 1)*100
+```
+
+The change in average log earnings from Q3 to Q4 is `r round(log_change_3_to_4, 4)`. This corresponds to a percentage decrease of about `r round(abs(percent_change), 2)`%.
+
+### (d) Including an intercept term
+
+Including an intercept in the model `lm(x ~ t_q + Q)` would would lead to something called "dummy variable trap".Since an intercept term is a perfect linear combination of the full set of quarterly indicators (i.e., $Q_1+Q_2+Q_3+Q_4 = 1$ for all $t$).But R can handle this by dropping one of the dummy variables(in this case,Q4) automatically to make the modelmatrix full rank, as seen in output.The correct ways to specify the model are either `~ 0 + t_q + Q` to get the explicit seasonal component levels, or `~ t_q + Q` to get an intercept and effects relative to a baseline quarter.
+
+```{r}
+# Fitting the model with an intercept to show dummy variable trap
+fit_intercept <- lm(x ~ t_q + Q)
+summary(fit_intercept)
+```
+
+### (e) Graph the data and examine residuals
+
+We plot the observed and fitted values, and then analyze the residuals.
+
+```{r, fig.width=8, fig.height=6}
+# Original log-transformed data and the fitted values
+plot(x, type="o", main="Log Johnson&Johnson Earnings with Fitted Values", ylab="Log Earnings")
+# For ensuring correct plotting, we create a ts object for the fitted values. 
+fitted_ts=ts(fitted(fit), start=start(x), frequency=frequency(x))
+lines(fitted_ts, col="red")
+legend("topleft", legend=c("Observed", "Fitted"), col=c("black", "red"), lty=1)
+```
+
+Now let's observe the behaviour of residuals to see if they behave like white noise.
+
+```{r, fig.width=8, fig.height=6}
+# Plot the residuals
+res= residuals(fit)
+plot(res, type="o", main="Residuals of the Regression Model", ylab="Residuals")
+abline(h=0, col="red", lty=2)
+
+# Plotting the ACF of the residuals
+acf(res, main="ACF of Residuals")
+
+# Performing a test for autocorrelation
+Box.test(res, lag = 20, type = "Ljung-Box")
+```
+
+**Conclusion:** The fitted values captures the trend,tracks the data well. However, the residuals are clearly not white noise.The ACF displays significant correlations for different lags,especially at lag 1. The Ljung-Box test confirms this, with a very small p-value,leading us to reject the null hypothesis of independence in the residuals.This shows that our model is incomplete and modelling the error term would be a better approach, for example by fitting an ARMA model to the residuals or by using a regression model with ARMA errors.
+
+## Question 2 (Problem 2.2)
+
+In this question, we use the mortality data from Example 2.2 (`cmort`, `tempr`, `part`).
+
+### (a) Add lagged particulates to the regression
+
+Here we add a new component, the particulate count from 4 weeks prior ($P_{t-4}$),to the best model from Example 2.2, which was model (2.21).By this we can check whether the past pollution levels have a delayed effect on mortality or not.
+
+```{r}
+# Centering temperature and creating the temperature squared term
+temp=tempr - mean(tempr)
+temp2=temp^2
+# Creating the time trend variable
+trend=time(cmort)
+# Creating the lagged particulate series and align all series using ts.intersect
+data_reg=ts.intersect(cmort, trend, temp, temp2, part, part_lag4=lag(part, -4))
+
+# Fit the new regression model
+fit_lag=lm(cmort ~ trend+ temp+ temp2+ part+ part_lag4,data=data_reg, na.action = NULL)
+summary(fit_lag)
+```
+
+**Conclusion:** The summary indicates that the coefficient for `part_lag4` is `r round(coef(summary(fit_lag))["part_lag4", "Estimate"], 3)` with a standard error of `r round(coef(summary(fit_lag))["part_lag4", "Std. Error"], 3)`, resulting in a highly significant p-value of `r signif(coef(summary(fit_lag))["part_lag4", "Pr(>|t|)"], 2)`. This shows that the particulate level from 4 weeks ago has a significantly positive effect on current mortality,even after considering for current temperature and pollution levels. we can observe that `part` and `part_lag4` are correlated,which can inflate the standard errors of their coefficients (multicollinearity),but both remain significant here.
+
+### (b) Scatterplot matrix and correlations
+
+Now, we'll create a scatterplot matrix to observe the relationships between mortality ($M_t$),temperature ($T_t$), particulates ($P_t$), and lagged particulates ($P_{t-4}$). We will also calculate the exact correlation values.
+
+```{r, fig.width=8, fig.height=8}
+# Create the aligned data for the scatterplot matrix
+data_plot <- ts.intersect(cmort, tempr, part, part_lag4 = lag(part, -4))
+
+
+# Rename for clearer labels in the plot
+colnames(data_plot) <- c("Mortality","Temperature","Particulates","Particulates_L4")
+
+# Drawing the scatterplot matrix
+pairs(data_plot)
+```
+
+And now for the pairwise correlations.
+
+```{r}
+# Calculate and print the correlation matrix
+cor(data_plot)
+```
+
+**Comparison:** The correlation matrix shows the correlation between `Mortality` and current `Particulates` is 0.442, while the correlation between `Mortality` and `Particulates_L4` is 0.521 indicating a strong positive linear relationship in both cases.Also, the lagged particulate variable shows a slightly stronger raw correlation with mortality than the concurrent one.These relationships are visually confirmed by the scatterplots. The relationship between mortality and temperature is clearly curvilinear, which justifies including the squared temperature term in our model.
+
+## Question 3 (Problem 2.3)
+
+In this question we study the difference between a random walk and a trend-stationary process.
+
+### (a) Random Walk with Drift
+
+We generate four different series of a random walk with drift ($x_t = 0.01 + x_{t-1} + w_t$) and then fit a linear regression ($x_t = \beta t + \epsilon_t$) to each one.
+
+```{r, fig.width=8, fig.height=8}
+# for reproducibility
+set.seed(42)
+# Set up for 2x2 plot grid
+par(mfrow = c(2, 2),mar = c(2.5,2.5,1,0)+0.5,mgp = c(1.6,0.6,0))
+
+# Loop to generate 4 series and plots
+for (i in 1:4) {
+  x=ts(cumsum(rnorm(100, .01, 1)))
+  regx=lm(x ~ 0 + time(x), na.action = NULL) # regression
+  plot(x, ylab = 'Random Walk w Drift')
+  abline(a = 0, b = .01, col = 2, lty = 2) # true mean(red dashed)
+  abline(regx, col = 4) # fitted line(blue solid)
+}
+```
+
+### (b) Trend Stationary Process
+
+We follow simsilar process for a trend-stationary process ($y_t = 0.01t + w_t$).We generate four series and fit the same kind of linear regression.
+
+```{r, fig.width=8, fig.height=8}
+# Set seed for reproducibility
+set.seed(420)
+# Set up for 2x2 plot grid
+par(mfrow = c(2, 2), mar = c(2.5,2.5,1,0)+0.5,mgp=c(1.6,0.6,0))
+
+# Loop to generate 4 series and plots
+for (i in 1:4) {
+  w <- rnorm(100, 0, 1)
+  y <- ts(0.01 * (1:100) + w)
+  regy <- lm(y ~ 0 + time(y), na.action = NULL) # regression
+  plot(y, ylab = 'Trend Stationary')
+  abline(a = 0, b = .01, col = 2, lty = 2) # true mean(red dashed)
+  abline(regy, col = 4) # fitted line(blue solid)
+}
+```
+
+### (c) Comment
+
+It is pretty obvious from the plots that the random walk series wander off and don't go along the true mean line(the red dashed one).The variance seems to increase over time.Due of this, the fitted regression lines(blue) are sometimes deviate and don't really capture the true drift well.
+
+Coming to the trend-stationary series,it fluctuate around the true mean line much more consistently. The variance is constant. The fitted regression lines for these series are much closer to the true line,indicating model is a good fit.This shows that even though both processes have an upward trend, their bottomline structure is completely different, so trying to fit a deterministic trend to a stochastic trend (example: random walk)doesn't work so well.
+

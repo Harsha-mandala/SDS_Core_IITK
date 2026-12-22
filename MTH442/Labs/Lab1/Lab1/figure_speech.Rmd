@@ -1,0 +1,45 @@
+---
+title: "Visualization of Time Series Data-Speech recognition"
+author: "Arnab Hazra"
+date: "2024-08-06"
+output: pdf_document
+---
+
+```{r, echo=TRUE}
+
+rm(list = ls())
+
+library(this.path)
+
+mydir <- this.path::here()
+setwd(mydir)
+
+library(astsa)
+
+```
+
+A small .1 second (1000 points) sample of recorded speech for the phrase "aaa...hhh".
+
+The format is: Time-Series [1:1020] from 1 to 1020: 1814 1556 1442 1416 1352 ...
+
+```{r, echo=TRUE, fig.height=5, fig.width=5}
+
+speech
+
+tsplot(speech, col = 4)
+
+class(speech)
+
+library(ggplot2)
+
+tt <- time(speech)
+tt
+
+p <- ggplot() + geom_line(aes(x = as.vector(tt), y = as.vector(speech))) + 
+  xlab("Time") + ylab("Speech") + 
+  theme(axis.text = element_text(size = 15),
+        axis.title = element_text(size = 15))
+
+print(p)
+
+```

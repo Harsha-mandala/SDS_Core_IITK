@@ -1,0 +1,335 @@
+---
+title: "MTH686 - Non-Linear Regression Analysis"
+author: "Mandala Harsha Yogananda Bharati (230628)"
+format: 
+  pdf:
+    toc: false
+    number-sections: false
+    # These are the new layout commands:
+    geometry: "margin=2.2cm"  # Reduces margins from (default) 2.5cm
+    fontsize: 10pt           # Makes font slightly smaller (default is 11pt)
+    header-includes:
+      - \usepackage{float}   # Allows us to force plot placement
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Introduction
+
+This report analyzes `set-81.dat` by fitting three regression models to find the best fit and analyze its residuals.
+
+## Data Loading and Visualization
+
+We first load the data and plot it to inform initial guesses for the non-linear models.
+
+```{r}
+# Load libraries
+library(knitr)
+
+# Load the dataset
+file_path= "set-81.dat"
+data= read.table(file_path, col.names = c("t", "y"))
+```
+
+```{r}
+#| label: fig-data-plot  
+#| fig-cap: "Observed Data (set-81.dat)"
+#| fig-height: 3.2 
+#| fig-width: 6 
+#| fig-align: center
+#| fig-pos: "H" 
+
+par(mar =c(4,4,2, 1)) 
+plot(data$t, data$y,
+     main ="Observed Data (set-81.dat)",
+     xlab= "t",
+     ylab= "y(t)",
+     pch =19,
+     col = "blue")
+```
+
+A clear decay trend is shown in the plot,going towards an asymptote.
+
+## Q1 & Q2: Model Fitting and Estimator Methods
+
+We now find the least squares estimators for each model.
+
+### Model 1: Exponential
+
+$y(t) = \alpha_{0} + \alpha_{1}e^{\beta_{1}t} + \alpha_{2}e^{\beta_{2}t} + \epsilon(t)$
+
+We use `nls()` with initial guesses based on the plot: `a0` (asymptote $\approx 1.5$), negative decay rates (`b1`, `b2`), and amplitudes (`a1`, `a2`) splitting the initial drop.
+
+```{r}
+# Fit Model 1
+start1 = list(a0 = 1.5,a1 = 1.0,b1 =-1.0,a2 = 1.0, b2 = -0.2)
+model1 <-NULL
+try_model1= try(
+  model1 <- nls(
+    y ~ a0+a1 * exp(b1 * t) + a2 * exp(b2 * t),
+     data = data,
+     start = start1,
+    control =nls.control(maxiter = 200)
+  )
+  
+)
+if (inherits(try_model1,"try-error")) {
+  cat("Model 1 failed to converge.\n")
+} else {
+  cat("--- Model 1 (Exponential) Summary ---\n")
+  summary(model1)
+}
+```
+
+(Note:The large standard errors for `a0`,`a1`,and `b1` reflect near-collinearity of the exponential terms, which is a common occurrence in this model.)
+
+### Model 2: Rational
+
+The 4-parameter model $y(t) = \frac{\alpha_{0} + \alpha_{1}t}{\beta_{0} + \beta_{1}t} + \epsilon(t)$ has a scaling ambiguity (is unidentifiable), which causes a `singular gradient` error.Since multipliying a constant with numerator and denominator doesnt change the model, it shows that there isn't a unique set of values;so setting $\beta_0 = 1$ removes this redundancy.We fit this identifiable 3-parameter model:
+$y(t) = \frac{\alpha_{0} + \alpha_{1}t}{1 + \beta_{1}t} + \epsilon(t)$
+
+Guesses are found by solving for $t=1$ and $t \to \infty$.
+
+```{r}
+# Fit Model 2 (Corrected 3-parameter version)
+start2 <- list(a0 = 5.4, a1 = 1.5, b1 = 1.0)
+ model2= NULL
+try_model2 <- try(
+  model2<-nls(
+    y ~(a0 + a1 * t)/ (1 + b1 * t), # Use the 3-parameter formula
+     data =data,
+    start= start2,
+    control= nls.control(maxiter = 200)
+  )
+)
+
+if(inherits(try_model2, "try-error")) {
+  cat("Model 2 failed to converge.\n")
+} else {
+  cat("--- Model 2 (Rational) Summary ---\n")
+  summary(model2)
+}
+```
+
+### Model 3: Polynomial
+
+$y(t) = \beta_{0} + \beta_{1}t + \beta_{2}t^{2} + \beta_{3}t^{3} + \beta_{4}t^{4} + \epsilon(t)$
+
+This is a linear model,so we use `lm()` which finds the OLS estimators.
+
+```{r}
+# Fit Model 3
+model3= NULL
+try_model3 =try(
+  model3 <- lm(y ~ t +I(t^2) + I(t^3) + I(t^4), data = data)
+)
+  if(inherits(try_model3, "try-error")) {
+   cat("Model 3 failed to fit.\n")
+} else {
+  cat("--- Model 3 (Polynomial) Summary ---\n")
+  summary(model3)
+}
+```
+
+## Q3: Finding the 'Best' Fitted Model
+
+We compare RSS, AIC, and BIC.Lower values are better.
+
+```{r}
+# Check if models converged before proceeding
+models_list <- list(Model1 = model1, Model2 = model2, Model3 = model3)
+valid_models <- names(which(!sapply(models_list, is.null)))
+
+if (length(valid_models)> 0) {
+  aic_values= sapply(models_list[valid_models], AIC)
+  bic_values= sapply(models_list[valid_models],BIC)
+  rss_values= sapply(models_list[valid_models],deviance)
+    n =nobs(models_list[[valid_models[1]]])
+  k_values =sapply(models_list[valid_models], function(m) length(coef(m)))
+  
+  comparison_df <- data.frame(
+    Model = valid_models,
+    n_Params = k_values,
+    RSS =rss_values,
+    AIC= aic_values,
+    BIC =bic_values
+  )
+  
+  kable(comparison_df, 
+        digits = 3, 
+        caption = "Model Comparison Metrics (Lower is Better for AIC/BIC/RSS)")
+  
+} else {
+  cat("No models converged, cannot create comparison table.\n")
+}
+```
+
+**Conclusion:** **Model 1 (Exponential)** is the "best" fitted model, with the lowest **RSS (2.406)** and lowest **AIC (-10.701)**. We proceed with Model 1.
+
+(Note: AIC/BIC values are from R's built-in, log-likelihood-based functions: AIC = $-2 \log\text{-likelihood} + 2p$, BIC = $-2 \log\text{-likelihood} + p \log n$.)
+
+```{r}
+# Set this to the best model based on the table above.
+best_model <-model1
+best_model_name <- "Model 1 (Exponential)"
+
+if (is.null(best_model)) {
+  cat("The chosen best model (Model 1) failed to converge.")
+} else {
+  cat(paste("Selected best model:",best_model_name, "\n"))
+}
+```
+
+## Q4: Estimate of $\sigma^2$
+
+The estimate of $\sigma^2$ is $\hat{\sigma}^2 = \frac{\text{RSS}}{n - p}$.
+
+```{r}
+if (!is.null(best_model)) {
+  s =summary(best_model)
+  rss= deviance(best_model)
+   df_residual <- df.residual(best_model)
+    sigma2_manual <-rss / df_residual
+  
+  cat(paste("Analysis for:",best_model_name, "\n"))
+    cat(paste("Residual Sum of Squares (RSS):",round(rss, 4),"\n"))
+   cat(paste("Residual Degrees of Freedom (n-p):",df_residual, "\n"))
+  cat(paste("Estimate of sigma^2 (RSS / (n-p)):", round(sigma2_manual,6), "\n"))
+} else {
+  cat("Best model is not set.Cannot calculate sigma^2.\n")
+}
+```
+
+## Q5: Confidence Intervals
+
+We find the 95% confidence intervals for the parameters.
+
+```{r}
+if (!is.null(best_model)) {
+  cat(paste("--- 95% Confidence Intervals for", best_model_name, "---\n"))
+  print(confint.default(best_model))
+} else {
+  cat("Best model is not set. Cannot compute CIs.\n")
+}
+```
+
+The intervals for `a1`and `b1` cross zero,suggesting they are not significant and highlighting a *practical non-identifiability* in the model,even though the overall fit is good.
+
+## Q6: Plot Residuals
+
+Residual plots should show no clear patterns.
+
+```{r}
+#| label: fig-residuals
+#| fig-cap: "Residuals vs. Fitted Values and Time"
+#| fig-height: 2.8   # Shorter plot
+#| fig-width: 7  # Wide enough for two plots
+#| fig-align: center
+#| fig-pos: "H"    # Force plot to stay here
+
+if (!is.null(best_model)) {
+  residuals_best <- residuals(best_model)
+    fitted_best= fitted(best_model)
+  
+  # Set up 2 plots with smaller margins
+  par(mfrow= c(1, 2),mar =c(4, 4, 2, 1))
+  
+    plot(fitted_best, residuals_best,
+       main = "Residuals vs. Fitted",
+       xlab ="Fitted Values",
+       ylab= "Residuals",
+       pch = 19, col ="gray")
+  abline(h= 0,col= "red", lty = 2)
+  
+  plot(data$t, residuals_best,
+       main ="Residuals vs. Time (t)",
+        xlab= "t",
+         ylab ="Residuals",
+       pch = 19, col = "gray")
+  abline(h = 0, col = "red", lty = 2)
+  
+  par(mfrow = c(1, 1)) # Reset plot layout
+}
+```
+
+The plots show no obvious patterns,supporting the model's assumptions.
+
+## Q7: Test for Normality
+
+We use a Q-Q plot and the Shapiro-Wilk test.
+
+```{r}
+#| label: fig-qqplot
+#| fig-cap: "Normal Q-Q Plot of Residuals"
+#| fig-height: 3.2  
+#| fig-width: 5   
+#| fig-align: center
+#| fig-pos: "H"   
+
+if (!is.null(best_model)) {
+  par(mar = c(4, 4,2, 1)) 
+  qqnorm(residuals_best,main = "Normal Q-Q Plot of Residuals")
+  qqline(residuals_best ,col = "red", lwd = 2)
+  
+    shapiro_test =shapiro.test(residuals_best)
+   print(shapiro_test)
+  
+  if(shapiro_test$p.value> 0.05) {
+    cat("\nConclusion: p-value > 0.05. We do not reject H0. Residuals appear normal.\n")
+  } else {
+    cat("\nConclusion: p-value <= 0.05. We reject H0. Residuals not normal.\n")
+  }
+}
+```
+
+The Q-Q plot and the high p-value(p > 0.2)both support the assumption of normality.
+
+## Q8: Plot Observed Data and Fitted Curve
+
+Finally,we plot the observed data and the fitted curve from Model 1.
+
+```{r}
+#| label: fig-finalfit
+#| fig-cap: "Observed Data vs. Fitted Curve (Model 1)"
+#| fig-height: 3.5    # Reduced height
+#| fig-width: 6.5
+#| fig-align: center
+#| fig-pos: "H"    # Force plot to stay here
+
+if (!is.null(best_model)) {
+  par(mar = c(4, 4, 2, 1)) # Smaller margins
+  plot(data$t, data$y,
+       main = paste("Observed Data vs. Fitted Curve (", best_model_name, ")"),
+       xlab = "t",
+       ylab = "y(t)",
+       pch = 19,
+       col = "gray",
+       las = 1,
+       cex.main = 0.9)
+  
+  order_t <- order(data$t)
+  lines(data$t[order_t], fitted(best_model)[order_t],
+        col = "red",
+        lwd = 2)
+  
+  legend("topright",
+         legend = c("Observed Data", "Fitted Curve"),
+         col = c("gray", "red"),
+         lty = c(NA, 1),
+         pch = c(19, NA),
+         bty = "n")
+  
+} else {
+  cat("Best model is not set. Cannot create final plot.\n")
+}
+```
+
+The final plot shows the fitted curve capturing the data's trend well,confirming it is suitable as the best model.
+
+---
+
+## Appendix
+
+This PDF was generated using `project_quarto.qmd` and `set-81.dat`.

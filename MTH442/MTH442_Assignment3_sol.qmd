@@ -1,0 +1,276 @@
+---
+title: "MTH442 - Time Series Analysis - Assignment 3"
+author: "Mandala Harsha Yogananda Bharati (230628)"
+format: pdf
+editor: visual
+---
+
+```{r setup, include=FALSE}
+# Load the main package we need
+library(astsa)
+```
+
+## Question 1
+
+### Part 2: R Code Check
+
+This R chunk uses `ARMAacf` to verify the calculations from Part 1.
+
+```{r q1-code}
+# (a) X_t + 1.6X_{t-1} + 0.64X_{t-2} = W_t
+# So, phi_1 = -1.6 and phi_2 = -0.64
+acf_a= ARMAacf(ar = c(-1.6, -0.64), lag.max = 10)
+cat("--- ACF for (a) ---\n")
+ print(round(acf_a, 6))
+# This matches our manual calculation.
+
+cat("\n--- ACF for (b) ---\n")
+# (b) X_t - 1.2X_{t-1} + 0.85X_{t-2} = W_t
+# So, phi_1 = 1.2 and phi_2 = -0.85
+ acf_b= ARMAacf(ar = c(1.2, -0.85), lag.max = 10)
+print(round(acf_b, 6))
+# This also matches our manual calculation.
+```
+
+## Question 2
+
+### Part 1: Global Land Temperature (gtemp_land)
+
+First, we load and plot the `gtemp_land` data.
+
+```{r q2-part1-plot}
+# Plot the data
+plot(gtemp_land,main= "Global Land Temperature (gtemp_land)", 
+     ylab = "Temperature Anomaly", xlab = "Year")
+```
+
+The plot shows a very clear upward trend, so the series is non-stationary. We must apply differencing. Let's try $d=1$.
+
+```{r q2-part1-diff}
+# Look at the ACF/PACF of the differenced data
+diff_gtemp_land= diff(gtemp_land)
+
+# Save default plot settings
+ old_par <- par(no.readonly = TRUE) 
+# Set smaller margins and 2x1 layout
+  par(mar = c(4, 4, 2, 1), mfrow = c(2, 1))
+acf(diff_gtemp_land, main = "ACF of Differenced gtemp_land", lag.max = 48)
+pacf(diff_gtemp_land,main = "PACF of Differenced gtemp_land", lag.max = 48)
+# Restore default plot settings
+par(old_par)
+```
+
+The ACF of the differenced data seems to decrease, while the PACF stops after lag 1 or possibly 2. This suggests an AR(1) model for the differenced data, so we will try an $ARIMA(1,1,0)$. We can also check $ARIMA(0,1,1)$ and $ARIMA(1,1,1)$ to compare AIC and BIC values.
+
+```{r q2-part1-models}
+# Fit a few models to compare
+model1_land = sarima(gtemp_land, p = 1, d = 1,q= 0, details = FALSE)
+model2_land <- sarima(gtemp_land, p = 0,d = 1, q =1, details = FALSE)
+model3_land = sarima(gtemp_land,p = 1, d = 1,q = 1,details = FALSE)
+
+cat("ARIMA(1,1,0) AICc:",model1_land$AICc, " BIC:", model1_land$BIC, "\n")
+cat("ARIMA(0,1,1) AICc:",model2_land$AICc, " BIC:", model2_land$BIC, "\n")
+cat("ARIMA(1,1,1) AICc:", model3_land$AICc, " BIC:", model3_land$BIC, "\n")
+```
+
+The $ARIMA(1,1,0)$ and $ARIMA(0,1,1)$ models are very similar. The $ARIMA(1,1,0)$ is a bit simpler and has a good BIC. Let's choose the $ARIMA(1,1,0)$ model and check its diagnostics.
+
+```{r q2-part1-diagnostics}
+# Final model diagnostics for ARIMA(1,1,0)
+final_model_land <- sarima(gtemp_land, p = 1, d = 1, q = 0)
+```
+
+The diagnostic plots from `sarima` look quite good. The standardized residuals plot appears stable. The ACF of residuals shows no significant spikes, which is positive. The Ljung-Box test p-value is high ($p > 0.05$), so we do not reject the null hypothesis that the residuals are white noise. The Q-Q plot indicates that the residuals are mostly normal, with slight tails. This model seems adequate.
+
+Now, let's forecast for the next 10 years.
+
+```{r q2-part1-forecast}
+# Forecast 10 years ahead
+sarima.for(gtemp_land, n.ahead = 10, p = 1, d = 1, q = 0)
+title("Forecast of gtemp_land for 10 Years")
+```
+
+**Comment:** The forecast shows the clear upward trend we saw in the data. It predicts that the global land temperature anomaly will keep increasing. The 95% prediction intervals, shown by the blue shaded area, widen over time. This indicates that our uncertainty about the forecast grows as we look further into the future.
+
+---
+
+### Part 2: Global Ocean Temperature (gtemp_ocean)
+
+Now we repeat the *excat* same process for the `gtemp_ocean` data.
+
+```{r q2-part2-plot}
+# Plot the data
+plot(gtemp_ocean, main ="Global Ocean Temperature (gtemp_ocean)", 
+     ylab = "Temperature Anomaly", xlab = "Year")
+```
+
+This data also has a very clear upward trend, maybe even smoother than the land data. We'll use $d=1$ again.
+
+```{r q2-part2-diff}
+# Look at the ACF/PACF of the differenced data
+diff_gtemp_ocean= diff(gtemp_ocean)
+
+# Save default plot settings
+old_par =par(no.readonly= TRUE)
+# Set smaller margins and 2x1 layout
+par(mar = c(4, 4, 2, 1), mfrow = c(2, 1))
+  acf(diff_gtemp_ocean, main = "ACF of Differenced gtemp_ocean", lag.max = 48)
+ pacf(diff_gtemp_ocean, main = "PACF of Differenced gtemp_ocean", lag.max = 48)
+# Restore default plot settings
+par(old_par)
+```
+
+The ACF and PACF plots for the differenced ocean data are quite interesting. The PACF shows a strong cutoff at lag 1. The ACF also appears to cut off after lag 1, or it may gradually decrease. This is somewhat unclear, but $ARIMA(1,1,0)$ seems like a good starting point.Let's compare it with $ARIMA(0,1,1)$.
+
+```{r q2-part2-models}
+# Fit a few models
+model1_ocean= sarima(gtemp_ocean, p = 1, d = 1, q = 0, details = FALSE)
+model2_ocean <-sarima(gtemp_ocean, p = 0,d= 1, q =1,details = FALSE)
+
+cat("ARIMA(1,1,0) AICc:", model1_ocean$AICc, " BIC:", model1_ocean$BIC, "\n")
+cat("ARIMA(0,1,1) AICc:", model2_ocean$AICc, " BIC:", model2_ocean$BIC, "\n")
+```
+
+Here, the $ARIMA(1,1,0)$ model has a lower AICc and BIC, so it seems to be the better fit. We'll proceed with this model.
+
+```{r q2-part2-diagnostics}
+# Final model diagnostics for ARIMA(1,1,0)
+final_model_ocean= sarima(gtemp_ocean, p = 1, d = 1, q = 0)
+```
+
+The *diagnostics* for this model are very good. The residuals appear as random noise. The ACF of residuals is clean, with all spikes within bounds. The Ljung-Box test p-value is high. The Q-Q plot is also very straight, which indicates normality. This model fits well.
+
+Now, we forecast for the next 10 years.
+
+```{r q2-part2-forecast}
+# Forecast 10 years ahead
+sarima.for(gtemp_ocean,n.ahead = 10,p = 1, d = 1,q = 0)
+title("Forecast of gtemp_ocean for 10 Years")
+```
+
+**Comment:** Like the land data, the forecast for global ocean *temperatures* shows a continued warming trend. The forecast line is smoother, which reflects the original data. This model predicts a steady increase over the next 10 years, along with the usual rising uncertainty.
+
+## Question 3
+
+### Part 1: Chicken Price Data (chicken)
+
+First, we plot the data to see what we're working with.
+
+```{r q3-part1-plot}
+# Plot the data
+plot(chicken, main = "Chicken Price Data (chicken)", 
+     ylab = "Cents per Pound", xlab = "Year")
+```
+
+The plot shows two clear patterns. There is a strong, repeating seasonal cycle every year, so ($S=12$). There is also an overall upward trend. This means we need both seasonal differencing, with ($D=1$), and non-seasonal differencing, with ($d=1$).
+
+```{r q3-part1-diff}
+# Apply seasonal (S=12) and non-seasonal (d=1) differencing
+diff_chicken= diff(diff(chicken, 12),1)
+
+# Plot the ACF/PACF of the differenced data
+# Save default plot settings
+ old_par= par(no.readonly =TRUE)
+# Set smaller margins and 2x1 layout
+par(mar = c(4,4, 2, 1), mfrow = c(2, 1))
+ acf(diff_chicken, main= "ACF of Differenced (d=1, D=1) Chicken Data", lag.max = 48)
+ pacf(diff_chicken,main ="PACF of Differenced (d=1, D=1) Chicken Data", lag.max= 48)
+# Restore default plot settings
+par(old_par)
+```
+
+Now we look at the ACF/PACF of the stationary data:
+* **Seasonal (lags 12, 24...):** The ACF has a large negative spike at lag 12, and it cuts off. This suggests a seasonal MA(1) model, so $Q=1$ and $P=0$.
+* **Non-seasonal (lags 1, 2...):** The ACF has a significant spike at lag 1 and maybe 2, and the PACF also has spikes. This could be an $MA(1)$ or $AR(1)$.
+
+A very common model for this type of data is the "airline model", $SARIMA(0,1,1) \times (0,1,1)_{12}$. Let's fit this model.
+
+```{r q3-part1-model}
+# Fit the SARIMA(0,1,1)x(0,1,1)_12 model
+# This is a very common and effective model for seasonal data
+final_model_chicken= sarima(chicken,p=0, d =1,q = 1, 
+                              P = 0, D= 1,Q = 1, S =12)
+```
+
+The model diagnostics are solid. The ACF of the residuals is clear, with no major seasonal or non-seasonal spikes remaining. The Ljung-Box test p-value is high, indicating that the residuals behave like white noise. The model seems to be a good fit.
+
+We will now forecast for the next 12 months (1 year).
+
+```{r q3-part1-forecast}
+# Forecast 12 months ahead
+sarima.for(chicken, n.ahead = 12, p =0,d = 1 , q = 1, 
+           P =0,D = 1,Q = 1, S = 12)
+title("Forecast of Chicken Prices for 12 Months")
+```
+
+**Comment:**The forecast effectively shows the seasonal pattern. It indicates that the price will rise and fall as anticipated throughout the year, while also maintaining the overall upward trend of the series.
+
+---
+
+### Part 2: Unemployment Data (unemp)
+
+Finally, we analyze the `unemp` dataset.
+
+```{r q3-part2-plot}
+# Plot the data
+plot(unemp, main= "Unemployment Data (unemp)", 
+     ylab ="Unemployed (thousands)", xlab = "Year")
+```
+
+This series shows a clear seasonal pattern ($S=12$) and a changing trend over time. We will start again with $d=1$ and $D=1$ to stabilize the data.
+
+```{r q3-part2-diff}
+# Apply seasonal (S=12) and non-seasonal (d=1) differencing
+diff_unemp= diff(diff(unemp, 12), 1)
+
+# Plot the ACF/PACF of the differenced data
+# Save default plot settings
+ old_par = par(no.readonly  = TRUE)
+# Set smaller margins and 2x1 layout
+  par(mar = c(4, 4, 2, 1), mfrow = c(2, 1))
+  acf(diff_unemp, main = "ACF of Differenced (d=1, D=1) Unemployment Data", lag.max = 48)
+pacf(diff_unemp,main= "PACF of Differenced (d=1, D=1) Unemployment Data", lag.max = 48)
+# Restore default plot settings
+par(old_par)
+```
+
+Looking at the ACF/PACF plots:
+* **Seasonal (lags 12, 24...):** The ACF has a significant negative spike at lag 12. This suggests $Q=1, P=0$.
+* **Non-seasonal (lags 1, 2...):** The ACF has significant spikes at lags 1, 2, and 5. The PACF has spikes at lags 1, 2, 3, and 4. This situation is more complex than the chicken data.
+
+Let's try the airline model $SARIMA(0,1,1) \times (0,1,1)_{12}$ first, as it's a good baseline. Then maybe a more complex one.
+
+```{r q3-part2-models}
+# Try the airline model
+model1_unemp=sarima(unemp , p = 0, d =1,q = 1, 
+                       P = 0, D=1,Q = 1, S = 12,details = FALSE)
+
+# Try a more complex model based on PACF, e.g., AR(2)
+model2_unemp <- sarima(unemp, p = 2, d = 1, q = 0, 
+                       P = 0, D = 1, Q = 1, S = 12, details = FALSE)
+
+cat("SARIMA(0,1,1)x(0,1,1)_12 AICc:", model1_unemp$AICc, " BIC:", model1_unemp$BIC, "\n")
+cat("SARIMA(2,1,0)x(0,1,1)_12 AICc:", model2_unemp$AICc, " BIC:", model2_unemp$BIC, "\n")
+```
+
+The $SARIMA(2,1,0) \times (0,1,1)_{12}$ model has a lower AICc and BIC ,so  it's a better fit . We'll choose this one.
+
+```{r q3-part2-diagnostics}
+# Final model diagnostics
+final_model_unemp=sarima(unemp,p=2, d = 1 , q  = 0, 
+                            P = 0, D = 1, Q = 1,S = 12)
+```
+
+The diagnostics for this model are satisfactory. The residual ACF is mostly clear , with onesmall spike just on the line, but that’s acceptable.The Ljung-Box p-value is high, which means the residuals are white noise .This is a *reasonable* model.
+
+Now, let's forecast for the next 12 months.
+
+```{r q3-part2-forecast}
+# Forecast 12 months ahead
+sarima.for( unemp ,n.ahead =12 ,p= 2 , d = 1, q = 0, 
+           P=0 ,D= 1,Q = 1,S = 12)
+title("Forecast of Unemployment for 12 Months")
+```
+
+**Comment:** The forecast for the unemployment data clearly shows  the seasonal pattern. It highlights  the expected peaks and valleys for the next year.It also follows the overall trend of the series at the end of the data.
+

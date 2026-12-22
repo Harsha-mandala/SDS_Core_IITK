@@ -1,0 +1,160 @@
+---
+title: "Lab 2: Part III"
+author: "Arnab Hazra"
+date: "2025-09-02"
+output: pdf_document
+---
+
+We will spend five minutes for each question.
+
+1. Plot the SOI and Recruitment data. The variables are given in the 
+astsa package.
+
+```{r, echo = TRUE, fig.height=6, fig.width=10}
+
+rm(list = ls())
+
+library(astsa)
+
+par(mfrow = c(2, 1))
+plot(soi, ylab = "", xlab = "", main = "Southern Oscillation Index")
+plot(rec, ylab = "", xlab = "", main = "Recruitment")
+
+library(ggplot2)
+library(gridExtra)
+
+p1 <- ggplot() + 
+  geom_line(aes(x = as.vector(time(soi)), y = as.vector(soi))) + 
+  ggtitle("Southern Oscillation Index") + xlab("Time") + ylab(NULL) + 
+  theme(axis.text = element_text(size = 20), 
+        axis.title = element_text(size = 20),
+        plot.title = element_text(hjust = 0.5, size = 25))
+
+p2 <- ggplot() + 
+  geom_line(aes(x = as.vector(time(rec)), y = as.vector(rec))) + 
+  ggtitle("Recruitment") + xlab("Time") + ylab(NULL) + 
+  theme(axis.text = element_text(size = 20), 
+        axis.title = element_text(size = 20),
+        plot.title = element_text(hjust = 0.5, size = 25))
+
+grid.arrange(p1, p2, nrow = 2, ncol = 1)
+```
+
+2. Check if there is any long-term trend present in the data (for both series).
+
+```{r, echo = TRUE}
+
+Z <- as.vector(time(soi))
+soi.vec <- as.vector(soi)
+rec.vec <- as.vector(rec)
+
+# SOI trend
+
+summary(lm(soi.vec ~ Z))
+
+# Recruitment trend
+
+summary(lm(rec.vec ~ Z))
+
+```
+
+3. Overlay the fitted lines with both the series.
+
+```{r, echo = TRUE, fig.height=5, fig.width=10}
+
+betahat.soi <- as.vector(lm(soi.vec ~ Z)$coefficients)
+betahat.rec <- as.vector(lm(rec.vec ~ Z)$coefficients)
+
+par(mfrow = c(2, 1))
+plot(soi, ylab = "", xlab = "", main = "Southern Oscillation Index")
+abline(a = betahat.soi[1], b = betahat.soi[2], col = 2)
+
+plot(rec, ylab = "", xlab = "", main = "Recruitment")
+abline(a = betahat.rec[1], b = betahat.rec[2], col = 2)
+
+```
+
+4. Plot the first differences of the two time series.
+
+```{r, echo = TRUE, fig.height=5, fig.width=10}
+
+par(mfrow = c(2, 1))
+plot(diff(soi), ylab = "", xlab = "", main = "first difference of SOI")
+plot(diff(rec), ylab = "", xlab = "", main = "first difference of Recruitment")
+
+```
+
+5. Plot the ACF for original SOI series, detrended series, and first differences.
+Repeat the same for Recruitment series.
+
+```{r, echo = TRUE, fig.height=6, fig.width=10}
+
+lmm.soi <- lm(soi.vec ~ Z)
+lmm.rec <- lm(rec.vec ~ Z)
+
+resids.soi <- resid(lmm.soi)
+resids.rec <- resid(lmm.rec)
+
+resids.soi.ts <- ts(resids.soi, frequency = 12, start = c(1950, 0))
+resids.rec.ts <- ts(resids.rec, frequency = 12, start = c(1950, 0))
+
+par(mfrow = c(3, 1))
+acf(soi, 48, main = "SOI")
+acf(resids.soi.ts, 48, main = "detrended")
+acf(diff(soi), 48, main = "first difference")
+
+par(mfrow = c(3, 1))
+acf(rec, 48, main = "Recruitment")
+acf(resids.rec.ts, 48, main = "detrended")
+acf(diff(rec), 48, main = "first difference")
+
+```
+
+6. Plot the CCF between SOI and Recruitment. Use the \texttt{ccf} function.
+
+```{r, echo = TRUE, fig.height=6, fig.width=10}
+
+ccf(soi, rec, 48, main="SOI vs Recruitment", ylab="CCF")
+
+```
+
+7. Perform regression of Recruitment $R_t$ based on SOI at lag 6, i.e., $S_{t-6}$.
+Use the function \texttt{ts.intersect} to create the data frame.
+
+```{r, echo = TRUE}
+
+fish <- ts.intersect(rec, soiL6 = lag(soi, -6), dframe = TRUE)
+summary(fit1 <- lm(rec ~ soiL6, data = fish, na.action = NULL))
+
+```
+
+8. Plot the scatter-plot matrix of the lagged SOI. Use the function 
+\texttt{lag1.plot}.
+
+```{r, echo=TRUE, fig.height = 8, fig.width = 6}
+
+lag1.plot(soi, 12, cex.axis = 2)
+
+```
+
+9. Plot the scatter-plot matrix of SOI and lagged Recruitment. Use the function 
+\texttt{lag2.plot}.
+
+```{r, echo=TRUE, fig.height = 6, fig.width = 6}
+
+lag2.plot(soi, rec, 8)
+
+```
+
+10. Go back to Question 7. Perform the regression based on the dummy variable 
+$D_t = I(S_t < 0)$. Thus, create $D_{t-6} = I(S_{t-6} < 0)$.
+
+```{r, echo=TRUE}
+
+dummy <- ifelse(soi < 0, 0, 1)
+fish <- ts.intersect(rec, soiL6 = lag(soi, -6), dL6 = lag(dummy, -6), dframe = TRUE)
+summary(fit <- lm(rec ~ soiL6*dL6, data=fish, na.action = NULL))
+
+plot(fish$soiL6, fish$rec)
+points(fish$soiL6, fitted(fit), pch = '+', col = 2)
+```

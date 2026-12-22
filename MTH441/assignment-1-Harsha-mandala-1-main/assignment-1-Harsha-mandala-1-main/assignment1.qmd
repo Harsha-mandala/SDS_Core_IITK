@@ -1,0 +1,100 @@
+---
+title: "MTH441: Assignment 1"
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+---
+
+The goal is to fit a linear regression model that minimizes the mean squared prediction error:
+
+$$
+\dfrac{1}{n_{\text{pred}}} \sum_{i=1}^{n_{\text{pred}}} (y_i - \hat{y}_i)^2\,,
+$$\
+where $\hat{y}_i$ will be obtained from your model, and $y_i, i = 1, \dots, n_{\text{pred}}$ is hidden away with me for prediction error estimation as a test set. The data is a wine quality data having the following information about various wines that were tested and assessed
+
+-    fixed acidity
+-   volatile acidity
+-   citric acid
+-   residual sugar
+-   chlorides
+-   tartness
+-   free sulfur dioxide
+-   total sulfur dioxide
+-   density
+-   pH
+-   sulphates
+-   alcohol
+
+The goal is to use the above predictors for the response `quality`, a measure of quality of the wine. The .csv file is provided in this repository.
+
+## Assessment
+
+You will submit a single `rollnumber.Rdata` file that contains two objects:
+
+1.  A function `make_model_matrix()` that take my $1000 \times 12$ matrix of test data covariates and outputs your model matrix. Each row of the input matrix `X.test` will be the vector of predictors in the test data, in the order as they appear in your training data.
+
+    ```{r}
+    #| eval: FALSE
+
+    # X.test is expected to be a matrix of size 1000 x 12
+    # Function requires only one argument
+    # Format of output X_new should be matrix.
+    # Number of rows of X_new should be 1000, columns can vary based on the model you fit.
+    make_model_matrix <- function(X.test)
+    {
+      ... 
+      ...
+      # Matrix output 1000 x r
+      return(X_new)
+    }
+    ```
+
+    If you fit a model of size $r$ (with or without intercept), then the output of the `make_model_matrix()` will be $1000 \times r$.
+
+2.  A vector `beta.hat` is your regression coefficient estimator $\hat{\beta}$ using whatever method you'd like. Note if in 1. your function returns a matrix with $r$ columns, then length of `beta.hat` should also be $r$.
+
+The code to save `rollnumber.Rdata` is
+
+```{r}
+#| eval: FALSE
+save(make_model_matrix, beta.hat, file = "rollnumber.Rdata")
+```
+
+The way I will assess your model is by the following code structure:
+
+```{r}
+#| eval: FALSE
+
+y.test <- ... 
+X.test <- ... # I will prepare my test data: matrix of 1000x12
+load(rollnumer.Rdata)  # load your submission
+
+X_new <- make_model_matrix(X.test) # Using your function
+y_pred <- X_new %*% beta.hat  # Using your beta.hat. Make sure this is compaitble
+
+# Calculate your MSE
+rollnumber.mse <- mean((y.test - y.pred)^2)
+```
+
+## Marks
+
+Marks will be out of 10.
+
+I will create a leaderboad based on the smallest prediction error. I will also spend 30 minutes working on a model and come up with my own prediction error. Those who get less than my prediction error get \>= 7 marks with the person having the smallest prediction error getting 10/10. Those who get more than my prediction error get a score between 1-6 based on the distance to my prediction error.
+
+## Attempts and Submission
+
+On **20th October, morning 9am**, is an optional preliminary submission where you can push back your `rollnumber.Rdata` file and I make the leaderboard. To make a submission, just push your `.Rdata` file to your repository.
+
+**NOTE:** if your function doesn't work or produces incompatible objects etc, then you get 0, so this is also a chance for you to make sure your format and understanding is ok.
+
+Final submission is on **22nd October, 5pm.**

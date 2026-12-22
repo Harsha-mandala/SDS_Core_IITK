@@ -1,0 +1,38 @@
+---
+title: "Visualization of Time Series Data-Dow Jones Industrial Average"
+author: "Arnab Hazra"
+date: "2024-08-06"
+output: pdf_document
+---
+
+```{r, echo=TRUE}
+
+rm(list = ls())
+
+library(this.path)
+
+mydir <- this.path::here()
+setwd(mydir)
+
+library(astsa)
+
+```
+
+Daily DJIA values from April 2006 - April 2016
+
+```{r, echo=TRUE, fig.height=5, fig.width=5}
+
+head(djia)
+
+summary(djia)
+
+class(djia)
+
+djia.mat <- as.matrix(djia)
+djia.close <- djia.mat[ , 4]
+
+djiar <- diff(log(djia.close))[-1] # approximate returns
+plot(djiar, main = "DJIA Returns", type = "n")
+lines(djiar)
+
+```

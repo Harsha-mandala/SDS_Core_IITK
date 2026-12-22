@@ -1,0 +1,129 @@
+---
+title: "MTH442 - Time Series Analysis - Assignment 2"
+author: "Mandala Harsha Yogananda Bharati (230628)"
+format: pdf
+editor: visual
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, fig.width=7, fig.height=5)
+library(astsa)
+```
+
+## Problem 2.10
+
+### (a) Plot the data and discuss stationarity.
+
+First, let's load the data andcreate a plot.The oil series is in dollars per barrel, while the gas series is in cents per gallon , so they can't be directly compareon the same y-axis.I will plot them on the same graph,but with two differen y-axes to observe how the y change together over time.
+
+```{r part-a-plot}
+# Plot oil and gas on the same graph with different y-axes
+par(mar =c(5, 4,4, 4)+  0.1) 
+plot(oil,ylab  = "Oil Price($/barrel)",type = "l", col=  "blue")
+
+ par(new = TRUE)
+ plot(gas , type ="l",  col = "red",xaxt = "n",  yaxt= "n",ylab ="",  xlab = "")
+ axis(4)
+ mtext("Gas Price (cents/gallon)",side = 4,line = 3)
+ legend("topleft",c("Oil","Gas"), col =c("blue", "red"),lty = 1)
+```
+
+**Discussion:**
+
+The prices of oil and gas move closely t ogether, when welook at the plot,which makes sense . Both show a clear upwardtrend over time, particul arly in the later years. These patterns resemble the global temperature data in Figure 1.2 or the Johnson & Johnson earnings in Figure 1.1 fromthe textbook, but they lack strong seasonality.
+
+Due to the noticeable trend, neither series is stationary. The mean is rising over time which clearly indicates that it is not not constant .With larger price swings in the later part of the data,The variance also appears to change . To conduct any meaningful analysis, we will need to address this non-stationarity.
+
+### (b) Justify the transformation.
+
+This relative change is often referred to as the return or growth rate. For a price series `x_t`, the return at time `t` is `(x_t - x_{t-1})/x_{t-1}`.
+
+If the changes are small, we can use a log transformation as an approximation. As mentioned in Footnote 1.2 of the textbook, `log(1 + p) ≈ p` when `p` is small. We know that `log(x_t) - log(x_{t-1}) = log(x_t / x_{t-1}) = log(1 + (x_t - x_{t-1})/x_{t-1})`. So, `∇ log(x_t)` is approximately the growth rate. This transformation has some benefits. First, it helps stabilize the variance of a series where the fluctuations grow with the level of the series. Second, taking the difference, `∇`, helps to remove the trend, which often makes the resulting series stationary.
+
+### (c) Transform the data and analyze the ACFs.
+
+Let's apply the `∇ log(x_t)` transformation to both series and look at the new plots and their ACFs.
+
+```{r part-c-transform}
+oil_growth= diff(log( oil ))
+gas_growth =diff( log(gas) )
+plot(cbind(oil_growth ,gas_growth),main ="Growth Rates of Oil and Gas Prices")
+
+# Plot the ACFs
+acf2( oil_growth, main = "ACF & PACF of Oil Growth Rate")
+
+acf2(gas_growth,main = "ACF & PACF of Gas Growth Rate")
+```
+
+**Discussion:**
+
+The transformed series appears much more stationary now. They move around a mean close to zero, and the variance seems more stable .
+
+Examining the ACFs, the oil growth rate shows a significant spike at lag 1 and possibly at lag 2, then it drops off. The PACF appears to tail off. This indicates that an MA(2) model might be suitable. For the gas growth rate, the ACF also has significant spikes at the first few lags and then drops off, suggesting an MA model as well . Both series are certainly not white noise.
+
+### (d) Plot the CCF of the transformed data.
+
+Now we will look at the cross-correlation function between the two growth rate series. This will show us if one series tends to lead or lag the other.
+
+```{r part-d-ccf}
+ccf(  oil_growth , gas_growth,main = "CCF of Oil vs Gas Growth Rates")
+```
+
+**Discussion:**
+
+The CCF plot is very interesting . There is a strong positive correlation at lag 0, meaning that oil and gas prices usually move together within the same week. We also observe significant positive correlations at lags -1, -2, and -3, showing when oil leads gas, and at lags 1 and 2, when gas leads oil. The largest correlation, besides lag 0, occurs at lag 1, where gas leads oil. This implies that a change in gasoline prices this week might relate to a change in oil prices next week. The small but significant correlations for negative lags, where oil leads gas, might indicate feedback, as suggested.
+
+### (e) Exhibit scatterplots of the growth rates.
+
+Let's look at the relationship between the gas growth rate (`G_t`) and the oil growth rate (`O_t`) at different leads of oil prices. We'll look at `G_t` vs `O_t`, `O_{t-1}`, `O_{t-2}`, and `O_{t-3}`.
+
+```{r part-e-scatter}
+# Create lagged scatterplots
+lag2.plot( oil_growth, gas_growth,max.lag = 3)
+```
+
+**Discussion:**
+
+The scatterplots confirm the relationships we observed in the CCF. At lag 0, there is a clear positive linear relationship between oil and gas growth rates . As the lag increases (lag 1, 2, 3) , the relationship becomes weaker but still looks somewhat linear and positive . The smoother lines are mostly straight,suggesting that a linear relationship is a good first approximation.
+
+### (f) Investigate the asymmetry hypothesis.
+
+Now we'll fit the regression model mentioned in the hint to see if gasoline prices react differently to rising and falling oil prices.
+
+**(i) Fit the regression and comment.**
+
+```{r part-f-regression}
+# Prepare the data for regression
+poil = diff(log ( oil))
+pgas<- diff( log(gas))
+indi = ifelse(poil <0, 0, 1) # Indicator for non-negative oil price growth
+mess <-ts.intersect(pgas, poil, poilL1 = lag(poil, -1), indi)
+
+# Fit the regression model
+fit_asym <- lm(pgas ~ poil+poilL1 +indi ,data = mess)
+summary(fit_asym)
+```
+
+**Comment on the results:**
+
+The regression output reveals that allthe coefficients are significant, with very small p-values. The coefficie nt for `poil` (`O_t`) is roughly 0.22, and for `poilL1` (`O_{t-1}`), it is about 0.17 . The coefficient for the indicator variable `indi` (`I_t`) is approximately 0.0035. The adjusted R-squared stands at around 0.28. This indicates that the model accounts for about 28% of the variation in gasoline price growth, which is fairly good.
+
+**(ii) Interpret the fitted models and discuss the asymmetry hypothesis.**
+
+The fitted model is: `G_t = 0.0006 + 0.22*O_t + 0.17*O_{t-1} + 0.0035*I_t`.
+
+-   **When oil prices fall at time t (`O_t < 0`):** The indicator `I_t` is 0. The model becomes: `G_t = 0.0006 + 0.22*O_t + 0.17*O_{t-1}`.
+
+-   **When oil prices are stable or rise at time t (`O_t ≥ 0`):** The indicator `I_t` is 1. The model becomes: `G_t = (0.0006 + 0.0035) + 0.22*O_t + 0.17*O_{t-1}` which simplifies to `G_t = 0.0041 + 0.22*O_t + 0.17*O_{t-1}`.
+
+The asymmetry hypothesis suggets that gasoline prices respond more quickly when oil prices are increasing. In our model, the coefficients for `O_t` and `O_{t-1}` remain the same in both scenarios. The only difference is te intercept. When oil prices rise or remain stable (`I_t = 1`), the intercept is higher. This indicates that, all else being equal, the growth rae of gasoline is slightly highe when oil prices increase. This supports theasymmetry hypothesis , but the effect is reflected in the intercept, not in the speed of adjustent, represented by the coefficients of `O_t` and `O_{t-1}`. The coefficient of `I_t` is positive and significant, indicating that rising oil prices have an additional positive effect on gas prices beyond what `O_t` and `O_{t-1}` account for. **(iii) Analyze the residuals.**
+
+Let's look at the residuals from this model to see if there's any structure left.
+
+```{r part-f-residuals}
+acf2(residuals( fit_asym ),main ="Residuals from  Asymmetry Model")
+```
+
+**Comment on residuals:**
+
+The ACF and PACF of the residuals indicate that significant serial correlation remains. The ACF shows important spikes at several lags, especially at lag 1 and 2. The PACF also has a significant spike at lag 1. This suggests that the errors `w_t` are not white noise, which violtes one of the assumptions of our regression. We co uld improve the model by treating the error term as an ARMA process. While our analysis offers some initial insights, it does not provide a final conclusion. The model could be defined more accurately.
