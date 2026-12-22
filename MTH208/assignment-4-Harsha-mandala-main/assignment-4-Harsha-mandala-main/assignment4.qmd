@@ -1,0 +1,108 @@
+---
+title: "MTH208: Assignment 4"
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+---
+
+## Olympics 2024
+
+The website below has the Final Medal Tally from the Summer 2024 Olympics.
+
+<https://www.bbc.com/sport/olympics/paris-2024/medals>
+
+The above table is organized and rankings are according the number of Gold medals won by a country (followed by Silver, Bronze, and Total). However, the United States prefers to make rankings according to the total number of medals, followed by Gold, Silver, and then bronze. You can use `html_table()` to extract the table.
+
+Your job is to scrape the data, clean it, and rearrange the data so that the medals table is organized according to United States standard, and the ranks are appropriately recalculated.
+
+The final object should be a `tibble` called `ByTotal` with 205 rows and the following 6 columns:
+
+1.  `Rank (numeric)`: Rank of the country. Ties should be shared, so that counties with the same exact medal distribution will share the same rank and the next country rank is unaffected. This is similar to the ranking style currently on the website.
+
+2.  `Country`: Correct name of the country. Be sure to remove unnecessary characters. You may find `str_extract_all(obj, "[A-Z]+")` helpful for this purpose.
+
+3.  `GGold`: Number of Gold Medals
+
+4.  `SSilver`: Number of Silver Medals
+
+5.  `BBronze`: Number of Bronze Medals
+
+6.  `TotalTotal`: Number of Total Medals.
+
+The last line of your code should look like
+
+```{r}
+#| eval: FALSE
+ByTotal <- ...
+```
+
+You may use of packages `tidyverse` and `rvest` and recall functions `html_table()`, and `arrange()`.
+
+Copy and paste your entire code into the `assignment4.R` file in your GitHub repository.
+
+**Note:** [Make sure the code you paste runs with ZERO errors. If the code produces a single error, no marks will be given.]{.underline}
+
+Note: Partial marks will be given for partially correct tibble
+
+#### Testing
+
+(Do not include testing line in your code submission).
+
+```{r}
+#| echo: false
+#| include: false
+library(tidyverse)
+library(rvest)
+
+html <- read_html("https://www.bbc.com/sport/olympics/paris-2024/medals")
+
+tabs <- html %>% html_table()
+
+medals <- tabs[[1]]
+foo <- str_extract_all(medals$Country, "[A-Z]+")
+
+Codes <- sapply(foo, function(t) nchar(t[1]))
+
+country_names <- sapply(1:length(medals$Country), function(t) substr(medals$Country[t], start = Codes[t], stop = nchar(medals$Country[t])) )
+
+country_names[120] <- substr(medals$Country[120], start = 4, stop = nchar(medals$Country[120]))
+
+medals$Country <- country_names
+
+org <- medals %>% arrange(desc(TotalTotal), desc(GGold), desc(SSilver), desc(BBronze))
+
+org$TotalTotal
+ByTotal <- org
+
+Ranks <- numeric(length = 205)
+r <- 1
+Ranks[1] <- 1
+for(i in 2:204)
+{
+  if( sum( ByTotal[i, -(1:2)] != ByTotal[i-1, -(1:2)]) >0 ) 
+  {
+    Ranks[i] <- i
+  } else{
+   Ranks[i] <- Ranks[i-1]
+  }
+
+}
+
+ByTotal$Rank <- Ranks
+ByTotal%>% slice(30:40)
+```
+
+The following should be the output when you run the following code in the console:
+
+```{r}
+ByTotal%>% slice(33:43)
+```

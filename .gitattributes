@@ -1,0 +1,2 @@
+"MTH309/MTH 309.pdf" filter=lfs diff=lfs merge=lfs -text
+MTH686/project/.RDataTmp filter=lfs diff=lfs merge=lfs -text

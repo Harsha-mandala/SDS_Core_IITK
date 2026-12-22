@@ -1,0 +1,41 @@
+---
+title: "MTH208: Assignment 6"
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+---
+
+## Coding with Numerical Stability
+
+You are provided with an `assign6.Rdata` file that contains two numeric vectors `x_vec` and `y_vec`. Mathematically, I will denote `x_vec` as $x = (x_1, \dots, x_n)$ and `y_vec` as $y = (y_1, \dots y_n)$. Your goal is to output a numeric vector of probabilities:
+
+$$
+p_i = \dfrac{f(x_i)}{f(x_i) + f(y_i)} \qquad \text{for} \,\,  i = 1, \dots, n\,,
+$$
+
+where
+
+$$
+f(z) = \dfrac{1}{\sqrt{2\pi}} e^{-z^2/2}\,.
+$$
+
+Denote $p = (p_1, \dots, p_n)$. Save $p$ as a numeric vector `prob_vec`. You code should look like the following:
+
+```{r}
+#| eval: false
+...
+...
+
+prob_vec <- ...
+```
+
+Copy and paste all relevant code to the file `assignment6.R`. Do NOT paste anything you don't need and make sure your code will return no errors. You are not allowed to use any external libraries. No Partial Marks.

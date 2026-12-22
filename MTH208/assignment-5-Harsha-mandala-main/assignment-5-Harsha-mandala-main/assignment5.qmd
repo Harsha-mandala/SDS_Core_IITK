@@ -1,0 +1,36 @@
+---
+title: "MTH208: Assignment 5"
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+---
+
+## Statistics Journal Plot
+
+Recall the dataset you scraped in the midsem exam on the Statistics Journals. Load the dataset using the `Rdata` file provided. The object is a tibble called `stat_journals`.
+
+Your goal is to submit code that recreates this plot *exactly*. Note that box axes are in Log base 10 scale.
+
+![](plot.png){width="452"}
+
+Your code must look something like this
+
+```{r}
+#| eval: false
+...
+
+final_plot <- ggplot ....
+
+final_plot  # this MUST be the last line
+```
+
+Copy and paste all relevant code in the `assignment5.R` file provided. You MUST only submit relevant code. In the event of any error, you will receive 0 marks.

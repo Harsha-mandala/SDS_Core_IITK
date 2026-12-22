@@ -1,0 +1,52 @@
+---
+title: "MTH208: Assignment 1" 
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+   - \vspace{-2cm}
+---
+
+A tennis match is made up of games (organized into sets). To win the overall tennis match, players need to win sets. To win sets, they need to win games, and to win games they need to win points. This assignment ONLY focuses on a game of a tennis match (not a set or the whole match).
+
+A standard tennis game is played such that
+
+1.  at least one player reaches 4 points
+
+2.  the game is won by a player as soon as they have a two point lead in the game (as long as 1. is satisfied). \
+    For example if player A has won 3 points and player B has won 1 point, the game continues. If the next point is won by the player A, then player A wins the game.
+
+Suppose there are two players: *Steffi Graf* and player *Martina Navratilova*. For any given point, *Steffi Graf* has $p$ probability of winning that point, and naturally *Martina Navratilova* has probability $1-p$ of winning the point.
+
+1.  Write an `R` function that returns the number of points that are played ($x$) in one simulated tennis game. Call this function `tennis`. It should take as input, the probability of success $p$ and should output the number of games played, $x$. The function should look like:
+
+    ```{r}
+    #| eval: false
+    tennis <- function(p)
+    {
+      ...
+      return(x)
+    }
+    ```
+
+2.  Repeat the simulation 1000 times for $p = 0.60$ and save the output in a vector called `games`. Save the average number of matches, `mean(games)` in object `ans`. So your code should look like:
+
+    ```{r}
+    #| eval: false
+    games <- …
+    for(i in 1:1000)
+    {
+      games[i] <- ….
+    }
+    ans <- mean(games)
+    ```
+
+3.  Copy all relevant code and paste it in the `assignment1.R` file in your Assignment GitHub repository. **The code you copy and paste should run without any errors. The last line of the code should be `ans <- mean(games).`**

@@ -1,0 +1,42 @@
+---
+title: "MTH208: Assignment 7"
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+---
+
+Below is a function written in `R`. Your task in this assignment is to write an equivalent function in `C++`.
+
+```{r}
+#| eval: false
+# n = a positive integer
+# rho = a number between -1 and 1
+arR <- function(n, rho)
+{
+  output <- numeric(length = n)
+  output[1] <- 1
+  for(t in 2:n)
+  {
+    output[t] <- rho*output[t-1] + rnorm(1, mean = 0, sd = 1)
+  }
+  return(output)
+}
+```
+
+Write a function called `arC` using `Rcpp`, compatible with `sourceCpp()`, that performs the exact same task as the function `arR`. Save your `Rcpp` code in `assignment6.cpp`, available in the GitHub repository.
+
+**Note:** Below is the `Rcpp` equivalent of the `rnorm` function in R:
+
+![](rnorm.png){width="484"}
+
+\
+**Note:** I will run `sourceCpp("assignment6.cpp")` on your file to check the compilation and then run `arC(n = …, rho = …)` to check the output.

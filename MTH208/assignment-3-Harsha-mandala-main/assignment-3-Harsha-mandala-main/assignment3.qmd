@@ -1,0 +1,51 @@
+---
+title: "MTH208: Assignment 3"
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+---
+
+## Debugging code
+
+Suppose $A$ is an $n \times m$ matrix such that its elements are denoted by $a_{ij}$ for $i = 1, \dots, n$ and $j = 1, \dots, m$. The Frobenius norm of any matrix $A$ is defined as
+
+$$
+\|A\|_F = \sum_{i=1}^{n} \sum_{j=1}^{m} a_{ij}^2\,,
+$$ and the max norm of the matrix is
+
+$$
+\|A\|_{\max} = \max_{i,j} |a_{ij}|\,.
+$$
+
+The function below aims to return the norm of a matrix input based on the option chosen by a user, but the function has errors. The user is expected to give only one of two options: `"frob"` or `"max"` , if any other option is given, the function should return an error.
+
+```{r}
+#| eval: false
+MatNorm <- function(A, type)
+{
+  value <- 0
+  if(type = "frob")
+  {
+    value <- sum(A)
+  }
+  if(type = "max")
+  {
+    value <- which.max(A)
+  }else{
+   stop("Invalid norm type") 
+  }
+}
+```
+
+Your job in this assignment is to fix ALL the mistakes and make the function return a valid numerical value.
+
+**INSTRUCTIONS:** copy and paste **ONLY** the function `MatNorm` in your `assignment3.R` file in the GitHub repository. NO PARTIAL MARKING for this assignment.

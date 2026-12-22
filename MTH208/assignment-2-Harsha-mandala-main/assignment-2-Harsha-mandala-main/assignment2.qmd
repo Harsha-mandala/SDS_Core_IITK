@@ -1,0 +1,56 @@
+---
+title: "MTH208: Assignment 2"
+format: 
+  pdf:
+    documentclass: article
+editor: visual
+geometry: margin=1in
+header-includes:
+   - \usepackage{amsmath, amssymb, setspace}
+   - \onehalfspacing
+   - \usepackage{etoolbox} 
+   - \makeatletter 
+   - \preto{\@verbatim}{\topsep=3pt \partopsep=3pt } 
+   - \makeatother
+---
+
+## Increase/Decrease Brightness of Image
+
+For any pixel $x = (r, g, b)$, its luminance is calculated as
+
+$$
+L = 0.2126 \times r +  0.7152 \times g + 0.0722 \times b
+$$
+
+To increase/decrease the brightness of an image, the luminance of every pixel is increased/decreased by a constant $m$ so that if the new pixel is $(r', g', b')$, then
+
+$$
+(r′,g′,b′) = (r, g, b) + c(m, m, m)
+$$
+
+[However, if any value is negative, it is set to 0 and if any value is larger than 1, it is set to 1.]{.underline}
+
+Write a function that takes as input an `imager` image object and a desired change in brightness, and returns the brightened image (increase or decrease)
+
+```{r}
+#| eval: false
+# img = imager image
+# bright = positive or negative number indicating "m"
+change_brightness <- function(img, bright = .2)
+{
+  ...
+  changed_img <- as.cimg(...)  # make sure to return imager image object
+  return(changed_img)
+}
+```
+
+Copy and paste your entire function in the `assignment2.R` file on Github to submit the assignment. ONLY PASTE YOUR FUNCTION, AND NOTHING ELSE.
+
+**Note**: there is an image `campus.jpeg` available in the GitHub repository for you to test the function on. I may use any other image to check your code. Thus your function should work for any `imager` image. To test your function, I will use commands like below:
+
+```{r}
+#| eval: false
+library(imager)
+pic <- load.image("my-pic.jpeg") # any random pic chosen by me
+change_brightness(pic, bright = .4)
+```
